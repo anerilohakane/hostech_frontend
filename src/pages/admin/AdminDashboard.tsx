@@ -8,7 +8,7 @@ import {
   bedOutline, peopleOutline, cashOutline, alertCircleOutline,
   logOutOutline, checkmarkCircleOutline, arrowForwardOutline, walletOutline,
 } from 'ionicons/icons';
-import { reportService, propertyService } from '../../services';
+import { reportService, propertyService, subscriptionService } from '../../services';
 import { useAuth } from '../../context/AuthContext';
 import { useHistory } from 'react-router-dom';
 import './AdminDashboard.css';
@@ -17,18 +17,21 @@ const AdminDashboard: React.FC = () => {
   const [stats, setStats] = useState<any>(null);
   const [properties, setProperties] = useState<any[]>([]);
   const [selectedProperty, setSelectedProperty] = useState('');
+  const [subscription, setSubscription] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const { user, logout } = useAuth();
   const history = useHistory();
 
   const loadData = async () => {
     try {
-      const [statsRes, propsRes] = await Promise.all([
+      const [statsRes, propsRes, subRes] = await Promise.all([
         reportService.getDashboardStats(selectedProperty || undefined),
         propertyService.getAll(),
+        subscriptionService.getMySubscription().catch(() => null),
       ]);
       setStats(statsRes);
       setProperties(propsRes);
+      if (subRes?.subscription) setSubscription(subRes.subscription);
     } catch (err) {
       console.error(err);
     } finally {
@@ -63,6 +66,40 @@ const AdminDashboard: React.FC = () => {
       <IonContent className="dashboard-content">
         <IonRefresher slot="fixed" onIonRefresh={doRefresh}><IonRefresherContent /></IonRefresher>
         <main className="dashboard-main">
+          {subscription && (subscription.isExpired || subscription.isExpiringSoon) && (
+            <div
+              style={{
+                background: subscription.isExpired ? '#fef2f2' : '#fffbeb',
+                border: subscription.isExpired ? '1.5px solid #fca5a5' : '1.5px solid #fcd34d',
+                borderRadius: '14px',
+                padding: '12px 14px',
+                marginBottom: '14px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '10px',
+              }}
+            >
+              <div style={{ fontSize: '12px', color: subscription.isExpired ? '#991b1b' : '#92400e' }}>
+                <strong style={{ display: 'block', fontSize: '13px' }}>
+                  {subscription.isExpired
+                    ? `${subscription.planName} Expired`
+                    : subscription.daysRemaining === 0
+                    ? `${subscription.planName} Expires Today`
+                    : `${subscription.planName} Expiring in ${subscription.daysRemaining} Day(s)`}
+                </strong>
+                <span>Continue your subscription plan to avoid interruption.</span>
+              </div>
+              <IonButton
+                size="small"
+                color={subscription.isExpired ? 'danger' : 'warning'}
+                onClick={() => history.push('/admin/profile')}
+              >
+                Renew Plan
+              </IonButton>
+            </div>
+          )}
+
           <section className="dashboard-hero">
             <div className="hero-topline">
               <div>

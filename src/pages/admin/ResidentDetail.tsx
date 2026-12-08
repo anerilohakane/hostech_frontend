@@ -63,6 +63,7 @@ const ResidentDetail: React.FC = () => {
   const [depositMethod, setDepositMethod] = useState<'Cash' | 'UPI' | 'Bank Transfer'>('Cash');
   const [depositRef, setDepositRef] = useState('');
   const [recordingDeposit, setRecordingDeposit] = useState(false);
+  const [updatingPlan, setUpdatingPlan] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const history = useHistory();
 
@@ -78,6 +79,20 @@ const ResidentDetail: React.FC = () => {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handlePlanChange = async (newPlan: 'monthly' | 'quarterly' | 'yearly') => {
+    if (!resident || newPlan === (resident.paymentPlan || 'monthly') || updatingPlan) return;
+    setUpdatingPlan(true);
+    try {
+      await residentService.update(id, { paymentPlan: newPlan });
+      setToastMessage(`Billing plan updated to ${newPlan.toUpperCase()} for ${resident.fullName}.`);
+      await loadResident();
+    } catch (err: any) {
+      setToastMessage(err?.response?.data?.error || 'Failed to update billing plan.');
+    } finally {
+      setUpdatingPlan(false);
     }
   };
 
@@ -398,6 +413,51 @@ const ResidentDetail: React.FC = () => {
                 </div>
               </IonCardContent>
             </IonCard>
+
+            {/* Owner Billing Plan Control Card */}
+            <IonCard style={{ margin: '16px 0 0 0', borderRadius: '20px', border: '1px solid #d7e5e2', background: '#f5fbfa' }}>
+              <IonCardContent style={{ padding: '20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                  <div>
+                    <h3 style={{ fontSize: '15px', fontWeight: 800, color: '#1b3b40', margin: 0 }}>
+                      Rent Payment Plan
+                    </h3>
+                    <div style={{ fontSize: '11px', color: '#5c6e70', marginTop: '2px' }}>
+                      Controls whether the tenant pays Monthly, Quarterly, or Yearly.
+                    </div>
+                  </div>
+                  <IonBadge color="primary" style={{ textTransform: 'uppercase' }}>
+                    {resident.paymentPlan || 'monthly'}
+                  </IonBadge>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+                  {(['monthly', 'quarterly', 'yearly'] as const).map((planOpt) => {
+                    const active = (resident.paymentPlan || 'monthly') === planOpt;
+                    return (
+                      <IonButton
+                        key={planOpt}
+                        size="small"
+                        expand="block"
+                        disabled={updatingPlan}
+                        fill={active ? 'solid' : 'outline'}
+                        style={{
+                          flex: 1,
+                          '--background': active ? '#326d75' : undefined,
+                          '--border-color': '#326d75',
+                          '--color': active ? '#ffffff' : '#326d75',
+                          textTransform: 'capitalize',
+                          fontWeight: 700,
+                        }}
+                        onClick={() => handlePlanChange(planOpt)}
+                      >
+                        {planOpt === 'monthly' ? 'Monthly' : planOpt === 'quarterly' ? 'Quarterly' : 'Yearly'}
+                      </IonButton>
+                    );
+                  })}
+                </div>
+              </IonCardContent>
+            </IonCard>
+
             {/* Account Credentials & Password Management Card */}
             <IonCard style={{ margin: '16px 0 0 0', borderRadius: '20px', border: '1px solid #e0e7ff', background: '#faf5ff' }}>
               <IonCardContent style={{ padding: '20px' }}>

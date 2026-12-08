@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   IonPage,
   IonContent,
@@ -22,22 +22,31 @@ import {
   checkmarkCircleOutline,
   layersOutline,
   cashOutline,
+  cardOutline,
   arrowBackOutline,
   flashOutline,
   peopleOutline,
-  cardOutline,
-  walletOutline,
 } from 'ionicons/icons';
 import { authService } from '../../services';
-import { useAuth } from '../../context/AuthContext';
+import { loadRazorpayCheckoutScript } from '../../utils/razorpay';
 import { useHistory } from 'react-router-dom';
+
+const PLAN_PRICING: Record<string, { name: string; monthly: number; yearly: number }> = {
+  starter: { name: 'Starter Plan', monthly: 999, yearly: 9999 },
+  growth: { name: 'Growth Plan', monthly: 1999, yearly: 19999 },
+  pro: { name: 'Pro Enterprise', monthly: 3499, yearly: 34999 },
+};
 
 const RegisterPG: React.FC = () => {
   const [step, setStep] = useState<number>(1);
   const [loading, setLoading] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState('Initiating Razorpay Checkout...');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastColor, setToastColor] = useState<'danger' | 'warning' | 'success'>('danger');
   const [showSuccessAlert, setShowSuccessAlert] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
+  const [paidPaymentId, setPaidPaymentId] = useState('');
+  const paymentLockRef = useRef(false);
   const history = useHistory();
 
   // Form State
@@ -64,16 +73,20 @@ const RegisterPG: React.FC = () => {
     electricityRate: 10,
     electricityBillingType: 'per_unit' as 'per_unit' | 'fixed_monthly',
     electricityFixedAmount: 500,
-    // Step 4: Plan, Billing Cycle & Payment Info
+    // Step 4: Bank & UPI Details
+    accountName: '',
+    bankName: '',
+    accountNumber: '',
+    ifscCode: '',
+    upiId: '',
+    // Step 5: Plan & Billing Cycle
     planId: 'starter',
     billingCycle: 'monthly' as 'monthly' | 'yearly',
-    paymentMethod: 'upi' as 'upi' | 'card',
-    upiId: '',
-    cardNumber: '',
-    cardExpiry: '',
-    cardCvv: '',
-    cardName: '',
   });
+
+  const selectedPlanMeta = PLAN_PRICING[formData.planId] || PLAN_PRICING.starter;
+  const selectedPlanAmount =
+    formData.billingCycle === 'yearly' ? selectedPlanMeta.yearly : selectedPlanMeta.monthly;
 
   const handleChange = (field: string, val: any) => {
     setFormData((prev) => ({ ...prev, [field]: val }));
@@ -101,37 +114,149 @@ const RegisterPG: React.FC = () => {
         setToastMessage('Please enter a valid 6-digit Indian PIN code (e.g. 411041).');
         return;
       }
+    } else if (step === 4) {
+      const cleanAccName = String(formData.accountName || '').trim();
+      const cleanBankName = String(formData.bankName || '').trim();
+      const cleanAccNo = String(formData.accountNumber || '').replace(/[\s-]+/g, '').trim();
+      const cleanIfsc = String(formData.ifscCode || '').replace(/\s+/g, '').toUpperCase().trim();
+      const cleanUpi = String(formData.upiId || '').trim().toLowerCase();
+
+      if (!cleanAccName || !cleanBankName) {
+        setToastMessage('Please enter Bank Account Holder Name and Bank Name.');
+        return;
+      }
+      if (!/^[0-9]{9,18}$/.test(cleanAccNo)) {
+        setToastMessage('Please enter a valid Bank Account Number (9 to 18 digits).');
+        return;
+      }
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleanIfsc)) {
+        setToastMessage('Please enter a valid 11-character IFSC Code (e.g. HDFC0001234).');
+        return;
+      }
+      if (cleanUpi && !/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(cleanUpi)) {
+        setToastMessage('Invalid UPI ID format. Expected format like yourpg@okaxis.');
+        return;
+      }
     }
     setStep((prev) => prev + 1);
   };
 
-  const handleSubmit = async () => {
-    if (formData.paymentMethod === 'upi') {
-      const upiRegex = /^[\w.-]+@[\w.-]+$/;
-      if (!formData.upiId || !upiRegex.test(formData.upiId.trim())) {
-        setToastMessage('Please enter a valid UPI ID (e.g. yourname@okhdfcbank).');
-        return;
-      }
-    } else if (formData.paymentMethod === 'card') {
-      const cleanCard = formData.cardNumber.replace(/\s+/g, '');
-      if (cleanCard.length < 15 || cleanCard.length > 19) {
-        setToastMessage('Please enter a valid 16-digit card number.');
-        return;
-      }
-      if (!formData.cardExpiry || !formData.cardCvv) {
-        setToastMessage('Please enter card expiry (MM/YY) and CVV.');
-        return;
-      }
-    }
+  const handleProceedToPay = async () => {
+    if (paymentLockRef.current || loading) return;
+    paymentLockRef.current = true;
+    setLoadingMessage('Preparing Razorpay Checkout...');
     setLoading(true);
+    setToastColor('danger');
+
+    let activeOrderId = '';
     try {
-      const res = await authService.registerPG(formData);
-      setRegisteredEmail(formData.email.trim());
-      setShowSuccessAlert(true);
-    } catch (err: any) {
-      setToastMessage(err.response?.data?.error || err.message || 'Registration failed.');
-    } finally {
+      const sdkLoaded = await loadRazorpayCheckoutScript();
+      if (!sdkLoaded || !window.Razorpay) {
+        throw new Error(
+          'Unable to load Razorpay Checkout. Please check your internet connection and try again.'
+        );
+      }
+
+      const orderRes = await authService.createSubscriptionOrder(formData);
+      activeOrderId = orderRes.orderId;
+
+      const rzp = new window.Razorpay({
+        key: orderRes.keyId,
+        amount: orderRes.amount,
+        currency: orderRes.currency || 'INR',
+        name: 'HostTech PG',
+        description: orderRes.description || `${selectedPlanMeta.name} Subscription`,
+        order_id: orderRes.orderId,
+        prefill: {
+          name: orderRes.prefill?.name || formData.ownerName,
+          email: orderRes.prefill?.email || formData.email,
+          contact: orderRes.prefill?.contact || formData.phone,
+        },
+        notes: {
+          planId: formData.planId,
+          billingCycle: formData.billingCycle,
+          pgName: formData.pgName,
+        },
+        theme: {
+          color: '#326d75',
+        },
+        modal: {
+          backdropclose: false,
+          escape: true,
+          ondismiss: () => {
+            paymentLockRef.current = false;
+            setLoading(false);
+            setToastColor('warning');
+            setToastMessage('Payment cancelled. Click Proceed to Pay whenever you are ready.');
+            if (activeOrderId) {
+              authService
+                .cancelSubscriptionOrder({
+                  razorpay_order_id: activeOrderId,
+                  code: 'CHECKOUT_DISMISSED',
+                  reason: 'User dismissed Razorpay Checkout during PG registration.',
+                })
+                .catch(() => {});
+            }
+          },
+        },
+        handler: async (response: {
+          razorpay_payment_id: string;
+          razorpay_order_id: string;
+          razorpay_signature: string;
+        }) => {
+          setLoadingMessage('Verifying payment & launching your PG workspace...');
+          setLoading(true);
+          try {
+            await authService.verifySubscriptionPayment({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            });
+            setRegisteredEmail(formData.email.trim());
+            setPaidPaymentId(response.razorpay_payment_id);
+            setShowSuccessAlert(true);
+          } catch (verifyErr: any) {
+            setToastColor('danger');
+            setToastMessage(
+              verifyErr?.response?.data?.error ||
+                verifyErr?.message ||
+                'Payment verification failed. Please contact HostTech support if amount was debited.'
+            );
+          } finally {
+            setLoading(false);
+            paymentLockRef.current = false;
+          }
+        },
+      });
+
+      rzp.on('payment.failed', (failResp: any) => {
+        const desc =
+          failResp?.error?.description ||
+          failResp?.error?.reason ||
+          'Payment failed at Razorpay gateway.';
+        if (activeOrderId) {
+          authService
+            .cancelSubscriptionOrder({
+              razorpay_order_id: activeOrderId,
+              razorpay_payment_id: failResp?.error?.metadata?.payment_id,
+              code: failResp?.error?.code || 'PAYMENT_FAILED',
+              reason: desc,
+            })
+            .catch(() => {});
+        }
+        setToastColor('danger');
+        setToastMessage(`Payment Failed: ${desc}`);
+        setLoading(false);
+        paymentLockRef.current = false;
+      });
+
       setLoading(false);
+      rzp.open();
+    } catch (err: any) {
+      setToastColor('danger');
+      setToastMessage(err?.response?.data?.error || err?.message || 'Unable to start Razorpay checkout.');
+      setLoading(false);
+      paymentLockRef.current = false;
     }
   };
 
@@ -303,12 +428,13 @@ const RegisterPG: React.FC = () => {
               HOSTTECH SAAS ONBOARDING
             </span>
             <h1>Register Your PG</h1>
-            <p>Step {step} of 4: Setup your independent PG workspace.</p>
+            <p>Step {step} of 5: Setup your independent PG workspace.</p>
             <div className="step-indicators">
               <div className={`step-dot ${step >= 1 ? 'active' : ''}`} />
               <div className={`step-dot ${step >= 2 ? 'active' : ''}`} />
               <div className={`step-dot ${step >= 3 ? 'active' : ''}`} />
               <div className={`step-dot ${step >= 4 ? 'active' : ''}`} />
+              <div className={`step-dot ${step >= 5 ? 'active' : ''}`} />
             </div>
           </div>
 
@@ -668,9 +794,91 @@ const RegisterPG: React.FC = () => {
 
             {step === 4 && (
               <div>
+                <h2 className="step-title"><IonIcon icon={cardOutline} /> PG Bank & UPI Details</h2>
+                <p style={{ fontSize: '11px', color: '#6d7b78', margin: '0 0 14px' }}>
+                  Add the bank account & UPI ID where your PG will receive tenant rent payments:
+                </p>
+                <div className="form-group">
+                  <label>Account Holder Name *</label>
+                  <IonInput
+                    className="custom-input"
+                    placeholder="e.g. Stanza Hospitality Pvt Ltd"
+                    value={formData.accountName}
+                    onIonInput={(e) => handleChange('accountName', e.detail.value)}
+                    onIonChange={(e) => handleChange('accountName', e.detail.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Bank Name *</label>
+                  <IonInput
+                    className="custom-input"
+                    placeholder="e.g. HDFC Bank / SBI / ICICI Bank"
+                    value={formData.bankName}
+                    onIonInput={(e) => handleChange('bankName', e.detail.value)}
+                    onIonChange={(e) => handleChange('bankName', e.detail.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Bank Account Number *</label>
+                  <IonInput
+                    className="custom-input"
+                    type="tel"
+                    inputmode="numeric"
+                    maxlength={18}
+                    placeholder="9 to 18 digit account number"
+                    value={formData.accountNumber}
+                    onIonInput={(e) => handleChange('accountNumber', (e.detail.value || '').replace(/\D/g, '').slice(0, 18))}
+                    onIonChange={(e) => handleChange('accountNumber', (e.detail.value || '').replace(/\D/g, '').slice(0, 18))}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>IFSC Code *</label>
+                  <IonInput
+                    className="custom-input"
+                    maxlength={11}
+                    placeholder="e.g. HDFC0001234"
+                    value={formData.ifscCode}
+                    onIonInput={(e) =>
+                      handleChange('ifscCode', (e.detail.value || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 11))
+                    }
+                    onIonChange={(e) =>
+                      handleChange('ifscCode', (e.detail.value || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 11))
+                    }
+                  />
+                  {formData.ifscCode && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(String(formData.ifscCode).trim()) && (
+                    <span style={{ fontSize: '10px', color: '#e53935', marginTop: '4px', display: 'block' }}>
+                      Enter a valid 11-character IFSC code (e.g. HDFC0001234).
+                    </span>
+                  )}
+                </div>
+                <div className="form-group">
+                  <label>Official UPI ID (Optional — Recommended for Rent Collection)</label>
+                  <IonInput
+                    className="custom-input"
+                    placeholder="e.g. yourpg@okhdfcbank"
+                    value={formData.upiId}
+                    onIonInput={(e) => handleChange('upiId', (e.detail.value || '').trim().toLowerCase())}
+                    onIonChange={(e) => handleChange('upiId', (e.detail.value || '').trim().toLowerCase())}
+                  />
+                  {formData.upiId && !/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(String(formData.upiId).trim()) && (
+                    <span style={{ fontSize: '10px', color: '#e53935', marginTop: '4px', display: 'block' }}>
+                      Enter a valid UPI ID format (e.g. yourpg@okaxis).
+                    </span>
+                  )}
+                </div>
+                <div style={{ background: '#f0f7f6', border: '1px solid #d0e4e0', borderRadius: '12px', padding: '10px 12px', marginTop: '8px' }}>
+                  <p style={{ fontSize: '11px', color: '#3e5450', margin: 0, lineHeight: 1.4 }}>
+                    Tenants will use these details for future rent payments. You can update your Bank Account or UPI ID anytime from your Owner Profile.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {step === 5 && (
+              <div>
                 <h2 className="step-title"><IonIcon icon={cashOutline} /> Choose Subscription Plan</h2>
                 <p style={{ fontSize: '11px', color: '#6d7b78', margin: '0 0 14px' }}>
-                  Enjoy a <strong>14-day free trial</strong> with all features unlocked. Choose your billing cycle below:
+                  Select your subscription plan and billing cycle below to activate your PG workspace:
                 </p>
 
                 {/* Monthly / Yearly Toggle */}
@@ -767,131 +975,33 @@ const RegisterPG: React.FC = () => {
                   </p>
                 </div>
 
-                {/* Payment Method Section */}
+                {/* Razorpay Checkout Summary */}
                 <div style={{ marginTop: '18px', paddingTop: '16px', borderTop: '1.5px solid #edf0ee' }}>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, color: '#303b3c', marginBottom: '6px' }}>
-                    Payment Details
-                  </label>
-                  <p style={{ fontSize: '11px', color: '#7c8e8a', margin: '0 0 12px' }}>
-                    Setup your billing method for plan activation & renewal (starts after 14-day trial):
-                  </p>
-
-                  {/* Payment method selector */}
-                  <div style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
-                    <button
-                      type="button"
-                      onClick={() => handleChange('paymentMethod', 'upi')}
-                      style={{
-                        flex: 1,
-                        padding: '10px 12px',
-                        borderRadius: '10px',
-                        border: '1.5px solid',
-                        borderColor: formData.paymentMethod === 'upi' ? '#326d75' : '#dbe3e0',
-                        background: formData.paymentMethod === 'upi' ? '#f0f7f6' : '#fff',
-                        color: formData.paymentMethod === 'upi' ? '#326d75' : '#526662',
-                        fontWeight: 700,
-                        fontSize: '12px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px',
-                      }}
-                    >
-                      <IonIcon icon={walletOutline} />
-                      <span>UPI / VPA</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleChange('paymentMethod', 'card')}
-                      style={{
-                        flex: 1,
-                        padding: '10px 12px',
-                        borderRadius: '10px',
-                        border: '1.5px solid',
-                        borderColor: formData.paymentMethod === 'card' ? '#326d75' : '#dbe3e0',
-                        background: formData.paymentMethod === 'card' ? '#f0f7f6' : '#fff',
-                        color: formData.paymentMethod === 'card' ? '#326d75' : '#526662',
-                        fontWeight: 700,
-                        fontSize: '12px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '6px',
-                      }}
-                    >
-                      <IonIcon icon={cardOutline} />
-                      <span>Credit / Debit Card</span>
-                    </button>
-                  </div>
-
-                  {formData.paymentMethod === 'upi' ? (
-                    <div className="form-group" style={{ margin: 0 }}>
-                      <label style={{ fontSize: '11px' }}>UPI ID (Google Pay / PhonePe / Paytm / BHIM)</label>
-                      <IonInput
-                        className="custom-input"
-                        placeholder="e.g. yourname@okaxis or 9876543210@upi"
-                        value={formData.upiId}
-                        onIonChange={(e) => handleChange('upiId', e.detail.value)}
-                      />
-                      <span style={{ fontSize: '10px', color: '#7c8e8a', marginTop: '4px', display: 'block' }}>
-                        Auto-debit mandate setup will be sent to your UPI app.
+                  <div
+                    style={{
+                      background: 'linear-gradient(135deg, #f3faf9 0%, #ffffff 100%)',
+                      border: '1.5px solid #326d75',
+                      borderRadius: '14px',
+                      padding: '14px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                      <span style={{ fontSize: '12px', fontWeight: 800, color: '#1b3b40' }}>
+                        {selectedPlanMeta.name} ({formData.billingCycle === 'yearly' ? 'Annual' : 'Monthly'})
+                      </span>
+                      <span style={{ fontSize: '16px', fontWeight: 800, color: '#326d75' }}>
+                        ₹{selectedPlanAmount.toLocaleString('en-IN')}
                       </span>
                     </div>
-                  ) : (
-                    <div>
-                      <div className="form-group" style={{ marginBottom: '10px' }}>
-                        <label style={{ fontSize: '11px' }}>Cardholder Name</label>
-                        <IonInput
-                          className="custom-input"
-                          placeholder="Name as printed on card"
-                          value={formData.cardName}
-                          onIonChange={(e) => handleChange('cardName', e.detail.value)}
-                        />
-                      </div>
-                      <div className="form-group" style={{ marginBottom: '10px' }}>
-                        <label style={{ fontSize: '11px' }}>Card Number</label>
-                        <IonInput
-                          className="custom-input"
-                          type="text"
-                          maxlength={19}
-                          placeholder="XXXX XXXX XXXX XXXX"
-                          value={formData.cardNumber}
-                          onIonChange={(e) => handleChange('cardNumber', e.detail.value)}
-                        />
-                      </div>
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        <div className="form-group" style={{ flex: 1, margin: 0 }}>
-                          <label style={{ fontSize: '11px' }}>Expiry (MM/YY)</label>
-                          <IonInput
-                            className="custom-input"
-                            maxlength={5}
-                            placeholder="MM/YY"
-                            value={formData.cardExpiry}
-                            onIonChange={(e) => handleChange('cardExpiry', e.detail.value)}
-                          />
-                        </div>
-                        <div className="form-group" style={{ flex: 1, margin: 0 }}>
-                          <label style={{ fontSize: '11px' }}>CVV</label>
-                          <IonInput
-                            className="custom-input"
-                            type="password"
-                            maxlength={4}
-                            placeholder="•••"
-                            value={formData.cardCvv}
-                            onIonChange={(e) => handleChange('cardCvv', e.detail.value)}
-                          />
-                        </div>
-                      </div>
+                    <p style={{ fontSize: '11px', color: '#5c6e70', margin: '0 0 10px' }}>
+                      Pay securely via Razorpay using UPI (GPay, PhonePe, Paytm), Cards, NetBanking, or Wallets.
+                    </p>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#eef7f6', padding: '8px 10px', borderRadius: '8px' }}>
+                      <IonIcon icon={shieldCheckmarkOutline} style={{ color: '#326d75', fontSize: '16px', flexShrink: 0 }} />
+                      <span style={{ fontSize: '10px', color: '#25555c' }}>
+                        Clicking Proceed to Pay redirects you to Razorpay Checkout. Your PG workspace activates immediately after verification.
+                      </span>
                     </div>
-                  )}
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '14px', background: '#fbf9f4', padding: '8px 10px', borderRadius: '8px', border: '1px solid #faeecf' }}>
-                    <IonIcon icon={shieldCheckmarkOutline} style={{ color: '#d99726', fontSize: '16px' }} />
-                    <span style={{ fontSize: '10px', color: '#735f37' }}>
-                      256-bit encrypted secure checkout. You won't be charged today during the 14-day trial.
-                    </span>
                   </div>
                 </div>
               </div>
@@ -899,17 +1009,27 @@ const RegisterPG: React.FC = () => {
 
             <div className="btn-actions">
               {step > 1 && (
-                <IonButton fill="outline" style={{ flex: 1, '--border-color': '#326d75', '--color': '#326d75' }} onClick={() => setStep((p) => p - 1)}>
+                <IonButton
+                  fill="outline"
+                  disabled={loading}
+                  style={{ flex: 1, '--border-color': '#326d75', '--color': '#326d75' }}
+                  onClick={() => setStep((p) => p - 1)}
+                >
                   <IonIcon icon={arrowBackOutline} slot="start" /> Back
                 </IonButton>
               )}
-              {step < 4 ? (
+              {step < 5 ? (
                 <IonButton style={{ flex: 2, '--background': '#326d75' }} onClick={handleNext}>
                   Next <IonIcon icon={arrowForwardOutline} slot="end" />
                 </IonButton>
               ) : (
-                <IonButton style={{ flex: 2, '--background': '#326d75' }} onClick={handleSubmit}>
-                  Complete & Launch <IonIcon icon={checkmarkCircleOutline} slot="end" />
+                <IonButton
+                  disabled={loading}
+                  style={{ flex: 2, '--background': '#326d75' }}
+                  onClick={handleProceedToPay}
+                >
+                  Proceed to Pay ₹{selectedPlanAmount.toLocaleString('en-IN')}{' '}
+                  <IonIcon icon={arrowForwardOutline} slot="end" />
                 </IonButton>
               )}
             </div>
@@ -921,20 +1041,20 @@ const RegisterPG: React.FC = () => {
           </div>
         </div>
 
-        <IonLoading isOpen={loading} message="Setting up your PG workspace..." />
+        <IonLoading isOpen={loading} message={loadingMessage} />
         <IonToast
           isOpen={!!toastMessage}
           message={toastMessage || ''}
-          duration={2500}
+          duration={3000}
           onDidDismiss={() => setToastMessage(null)}
-          color="danger"
+          color={toastColor}
         />
 
         <IonAlert
           isOpen={showSuccessAlert}
-          header="Registration Successful! 🎉"
-          subHeader="Login Credentials Sent to Email"
-          message={`Your PG has been registered successfully! An email containing your login credentials (username & password) and a Change Password link has been sent to ${registeredEmail}. Please check your inbox and log in.`}
+          header="Payment & Registration Successful! 🎉"
+          subHeader="Your PG Workspace is Active"
+          message={`Payment confirmed${paidPaymentId ? ` (${paidPaymentId})` : ''}! Your PG account has been activated and login credentials have been sent to ${registeredEmail}. Please check your inbox and log in.`}
           buttons={[
             {
               text: 'Go to Login',

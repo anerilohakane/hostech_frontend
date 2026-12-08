@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { UpiIntentPayCard } from '../../components/UpiIntentPayCard';
 import {
   IonPage,
   IonHeader,
@@ -41,6 +42,7 @@ interface PaymentPlanOption {
   discountPercent: number;
   discountAmount: number;
   electricityAmount: number;
+  amountPaid?: number;
   totalPayable: number;
   periodStart: string;
   periodEnd: string;
@@ -65,16 +67,20 @@ const ResidentPay: React.FC = () => {
   const history = useHistory();
   const location = useLocation();
 
-  const fetchPlans = async (recordId?: string, preserveSelection = false) => {
+  const fetchPlans = async (recordId?: string) => {
     try {
       const planRes = await paymentService.getPaymentPlans({ rentRecordId: recordId });
       if (planRes?.plans) {
         setPlans(planRes.plans);
-        const preferredType = preserveSelection
-          ? selectedPlanType
-          : (planRes.resident?.currentPaymentPlan || selectedPlanType);
-        setSelectedPlanType(preferredType);
-        const chosen = planRes.plans.find((p: PaymentPlanOption) => p.planType === preferredType) || planRes.plans[0];
+        const ownerAssignedType = (
+          planRes.assignedPlanType ||
+          planRes.resident?.currentPaymentPlan ||
+          planRes.plans[0]?.planType ||
+          'monthly'
+        ) as 'monthly' | 'quarterly' | 'yearly';
+        setSelectedPlanType(ownerAssignedType);
+        const chosen =
+          planRes.plans.find((p: PaymentPlanOption) => p.planType === ownerAssignedType) || planRes.plans[0];
         if (chosen) {
           setAmount(chosen.totalPayable);
         }
@@ -120,12 +126,7 @@ const ResidentPay: React.FC = () => {
 
   const handleRecordChange = async (recId: string) => {
     setSelectedRecordId(recId);
-    await fetchPlans(recId, true);
-  };
-
-  const handlePlanSelect = (plan: PaymentPlanOption) => {
-    setSelectedPlanType(plan.planType);
-    setAmount(plan.totalPayable);
+    await fetchPlans(recId);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -196,104 +197,97 @@ const ResidentPay: React.FC = () => {
       </IonHeader>
 
       <IonContent className="ion-padding">
-        {/* Step 1: Select Payment Plan (Monthly, Quarterly, Yearly) */}
+        {/* Owner-Assigned Billing Plan (Read-only for Tenant) */}
         <div style={{ marginBottom: '18px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
             <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', color: '#64748b' }}>
-              STEP 1: CHOOSE PAYMENT PLAN
+              YOUR PAYMENT PLAN
             </span>
             <span style={{ fontSize: '11px', color: '#0f766e', fontWeight: 700 }}>
-              Dynamic Room Rent Calculation
+              Assigned by PG Owner
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px' }}>
-            {plans.map((plan) => {
-              const isSelected = selectedPlanType === plan.planType;
-              return (
-                <div
-                  key={plan.planType}
-                  onClick={() => handlePlanSelect(plan)}
-                  style={{
-                    border: isSelected ? '2px solid var(--ht-primary, #326d75)' : '1px solid #e2e8f0',
-                    background: isSelected ? '#f0fdfa' : '#ffffff',
-                    borderRadius: '14px',
-                    padding: '14px',
-                    cursor: 'pointer',
-                    position: 'relative',
-                    transition: 'all 0.2s ease',
-                    boxShadow: isSelected ? '0 4px 14px rgba(50, 109, 117, 0.12)' : 'none',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <input
-                        type="radio"
-                        name="paymentPlan"
-                        checked={isSelected}
-                        onChange={() => handlePlanSelect(plan)}
-                        style={{ accentColor: '#326d75', cursor: 'pointer', transform: 'scale(1.2)' }}
-                      />
-                      <div>
-                        <strong style={{ fontSize: '15px', color: '#0f172a' }}>
-                          {plan.planType === 'monthly'
-                            ? 'Monthly Plan'
-                            : plan.planType === 'quarterly'
-                            ? 'Quarterly Plan'
-                            : 'Yearly Plan'}
-                        </strong>
-                        <span style={{ display: 'block', fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                          Pay for {plan.durationMonths} {plan.durationMonths === 1 ? 'Month' : 'Months'} ({plan.periodStart} to {plan.periodEnd})
-                        </span>
-                      </div>
-                    </div>
-
-                    <div style={{ textAlign: 'right' }}>
-                      <strong style={{ fontSize: '16px', color: isSelected ? '#0f766e' : '#0f172a' }}>
-                        ₹{plan.totalPayable.toLocaleString('en-IN')}
-                      </strong>
-                      <span style={{ display: 'block', fontSize: '11px', color: '#64748b' }}>
-                        (₹{plan.monthlyRent.toLocaleString('en-IN')}/mo)
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Badges: Discount or Recommended */}
-                  <div style={{ display: 'flex', gap: '6px', marginTop: '8px', paddingLeft: '26px' }}>
-                    {plan.discountPercent > 0 && (
-                      <span
-                        style={{
-                          background: '#dcfce7',
-                          color: '#15803d',
-                          fontSize: '10px',
-                          fontWeight: 800,
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                        }}
-                      >
-                        SAVE {plan.discountPercent}% (₹{plan.discountAmount.toLocaleString('en-IN')} OFF)
-                      </span>
-                    )}
-                    {plan.isRecommended && (
-                      <span
-                        style={{
-                          background: '#fef3c7',
-                          color: '#92400e',
-                          fontSize: '10px',
-                          fontWeight: 800,
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                        }}
-                      >
-                        MOST POPULAR
-                      </span>
-                    )}
-                  </div>
+          {activePlan ? (
+            <div
+              style={{
+                border: '2px solid var(--ht-primary, #326d75)',
+                background: '#f0fdfa',
+                borderRadius: '14px',
+                padding: '14px',
+                boxShadow: '0 4px 14px rgba(50, 109, 117, 0.10)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div>
+                  <strong style={{ fontSize: '15px', color: '#0f172a' }}>
+                    {activePlan.planType === 'monthly'
+                      ? 'Monthly Plan'
+                      : activePlan.planType === 'quarterly'
+                      ? 'Quarterly Plan'
+                      : 'Yearly Plan'}
+                  </strong>
+                  <span style={{ display: 'block', fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                    {activePlan.durationMonths} {activePlan.durationMonths === 1 ? 'Month' : 'Months'} ({activePlan.periodStart} to {activePlan.periodEnd})
+                  </span>
                 </div>
-              );
-            })}
-          </div>
+
+                <div style={{ textAlign: 'right' }}>
+                  <strong style={{ fontSize: '17px', color: '#0f766e' }}>
+                    ₹{activePlan.totalPayable.toLocaleString('en-IN')}
+                  </strong>
+                  <span style={{ display: 'block', fontSize: '11px', color: '#64748b' }}>
+                    (₹{activePlan.monthlyRent.toLocaleString('en-IN')}/mo)
+                  </span>
+                </div>
+              </div>
+
+              {((activePlan.discountAmount > 0) || (activePlan.amountPaid && activePlan.amountPaid > 0)) && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+                  {activePlan.discountAmount > 0 && (
+                    <span
+                      style={{
+                        background: '#dcfce7',
+                        color: '#15803d',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        padding: '2px 8px',
+                        borderRadius: '6px',
+                      }}
+                    >
+                      DISCOUNT APPLIED: -₹{activePlan.discountAmount.toLocaleString('en-IN')}
+                    </span>
+                  )}
+                  {activePlan.amountPaid && activePlan.amountPaid > 0 ? (
+                    <span
+                      style={{
+                        background: '#e0f2fe',
+                        color: '#0369a1',
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        padding: '2px 8px',
+                        borderRadius: '6px',
+                      }}
+                    >
+                      PAID SO FAR: ₹{activePlan.amountPaid.toLocaleString('en-IN')}
+                    </span>
+                  ) : null}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div style={{ fontSize: '12px', color: '#64748b', padding: '10px', background: '#f8fafc', borderRadius: '10px' }}>
+              Loading your assigned payment plan...
+            </div>
+          )}
         </div>
+
+        <UpiIntentPayCard
+          selectedRecordId={selectedRecordId}
+          payableAmount={amount}
+          rentMonthLabel={activePlan ? `${activePlan.periodStart} to ${activePlan.periodEnd}` : rentRecords.find((r) => r._id === selectedRecordId)?.rentMonth}
+          planType={selectedPlanType}
+        />
 
         {/* Step 2: Payment Account Details & Dynamic UPI QR */}
         <IonCard style={{ margin: '0 0 16px 0', background: '#ffffff', border: '1px solid #ece8df' }}>
@@ -341,50 +335,26 @@ const ResidentPay: React.FC = () => {
               </div>
             )}
 
-            {/* Dynamic Generated UPI QR Code matching the selected plan amount */}
-            {amount > 0 && (
+            {/* QR Code visual fallback for PG owner's configured UPI ID */}
+            {amount > 0 && settings?.upiId && settings.upiId !== 'pgpay@upi' && (
               <div style={{ margin: '14px 0', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                 <div style={{ background: '#ffffff', padding: '12px', borderRadius: '16px', display: 'inline-block', boxShadow: '0 4px 16px rgba(0,0,0,0.08)', border: '1px solid #e2e8f0' }}>
                   <img
                     src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
-                      `upi://pay?pa=${settings?.upiId || 'hosttech@okhdfcbank'}&pn=HostTech%20PG&am=${amount}&cu=INR&tn=Rent_${selectedPlanType}_${currentRec?.rentMonth || 'Payment'}`
+                      `upi://pay?pa=${settings.upiId}&pn=${encodeURIComponent(settings?.bankDetails?.accountName || 'HostTech PG')}&am=${amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Rent_${selectedPlanType}_${currentRec?.rentMonth || 'Payment'}`)}`
                     )}`}
                     alt="Scan UPI QR"
                     style={{ width: '150px', height: '150px', display: 'block' }}
                   />
                 </div>
                 <div style={{ fontSize: '12px', color: '#64748b', marginTop: '8px' }}>
-                  Scan with GPay, PhonePe, Paytm, or BHIM
+                  Scan QR with GPay, PhonePe, Paytm, or BHIM, or tap Pay Rent above
                 </div>
-
-                {/* Direct Mobile UPI Intent Button */}
-                <a
-                  href={`upi://pay?pa=${settings?.upiId || 'hosttech@okhdfcbank'}&pn=HostTech%20PG&am=${amount}&cu=INR&tn=Rent_${selectedPlanType}_${currentRec?.rentMonth || 'Payment'}`}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    marginTop: '12px',
-                    padding: '12px 20px',
-                    background: 'var(--ht-primary, #326d75)',
-                    color: '#ffffff',
-                    WebkitTextFillColor: '#ffffff',
-                    borderRadius: '12px',
-                    fontWeight: 800,
-                    fontSize: '13px',
-                    textDecoration: 'none',
-                    boxShadow: '0 4px 14px rgba(50, 109, 117, 0.25)',
-                  }}
-                >
-                  <IonIcon icon={cardOutline} style={{ color: '#ffffff' }} />
-                  <span style={{ color: '#ffffff', WebkitTextFillColor: '#ffffff' }}>Open in UPI App (Pay ₹{amount.toLocaleString('en-IN')})</span>
-                </a>
               </div>
             )}
 
             <div style={{ background: '#f8fafc', padding: '10px 14px', borderRadius: '10px', border: '1px dashed #cbd5e1', fontSize: '14px', fontWeight: '800', color: 'var(--ht-primary, #326d75)', marginTop: '10px' }}>
-              UPI ID: {settings?.upiId || 'hosttech@okhdfcbank'}
+              UPI ID: {settings?.upiId && settings.upiId !== 'pgpay@upi' ? settings.upiId : 'Not configured by PG Owner'}
             </div>
             <div style={{ marginTop: '10px', fontSize: '12px', color: '#64748b' }}>
               Bank: <strong>{settings?.bankDetails?.bankName || 'HDFC Bank'}</strong> • A/C: <strong>{settings?.bankDetails?.accountNumber || '50200012345678'}</strong> (IFSC: {settings?.bankDetails?.ifscCode || 'HDFC0001234'})
@@ -430,9 +400,9 @@ const ResidentPay: React.FC = () => {
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <span style={{ color: '#64748b', fontWeight: 600 }}>Selected Plan:</span>
+                    <span style={{ color: '#64748b', fontWeight: 600 }}>Assigned Plan:</span>
                     <strong style={{ color: '#0f172a', fontSize: '14px', textTransform: 'capitalize' }}>
-                      {activePlan.planType} ({activePlan.durationMonths} Months)
+                      {activePlan.planType} ({activePlan.durationMonths} {activePlan.durationMonths === 1 ? 'Month' : 'Months'})
                     </strong>
                   </div>
 
@@ -463,6 +433,13 @@ const ResidentPay: React.FC = () => {
                       <strong>+₹{activePlan.electricityAmount.toLocaleString('en-IN')}</strong>
                     </div>
                   )}
+
+                  {activePlan.amountPaid && activePlan.amountPaid > 0 ? (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', color: '#0369a1' }}>
+                      <span style={{ fontWeight: 600 }}>Already Paid:</span>
+                      <strong>-₹{activePlan.amountPaid.toLocaleString('en-IN')}</strong>
+                    </div>
+                  ) : null}
 
                   <div
                     style={{

@@ -151,15 +151,15 @@ const AppRoutes: React.FC = () => {
         <Route exact path="/register-pg" component={RegisterPG} />
         <Route
           path="/vendor"
-          render={() => (user?.role === 'vendor' ? <VendorDashboard /> : <Redirect to="/login" />)}
+          render={() => (user?.role === 'vendor' ? <VendorDashboard key={user.userId} /> : <Redirect to="/login" />)}
         />
         <Route
           path="/admin"
-          render={() => (user?.role === 'admin' ? <AdminTabs /> : <Redirect to="/login" />)}
+          render={() => (user?.role === 'admin' ? <AdminTabs key={user.userId} /> : <Redirect to="/login" />)}
         />
         <Route
           path="/resident"
-          render={() => (user?.role === 'resident' ? <ResidentTabs /> : <Redirect to="/login" />)}
+          render={() => (user?.role === 'resident' ? <ResidentTabs key={user.userId} /> : <Redirect to="/login" />)}
         />
         <Route
           exact

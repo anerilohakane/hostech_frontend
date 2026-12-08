@@ -13,6 +13,27 @@ export const authService = {
     const res = await apiClient.post('/auth/register-pg', data);
     return res.data;
   },
+  createSubscriptionOrder: async (data: any) => {
+    const res = await apiClient.post('/razorpay/subscription/create-order', data);
+    return res.data;
+  },
+  verifySubscriptionPayment: async (data: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) => {
+    const res = await apiClient.post('/razorpay/subscription/verify', data);
+    return res.data;
+  },
+  cancelSubscriptionOrder: async (data: {
+    razorpay_order_id: string;
+    razorpay_payment_id?: string;
+    code?: string;
+    reason?: string;
+  }) => {
+    const res = await apiClient.post('/razorpay/subscription/cancel-order', data);
+    return res.data;
+  },
   getMe: async () => {
     const res = await apiClient.get('/auth/me');
     return res.data;
@@ -150,6 +171,21 @@ export const rentService = {
   },
 };
 
+export const tenantUpiService = {
+  createUpiIntent: async (data: { bookingId?: string; rentRecordId?: string }) => {
+    const res = await apiClient.post('/tenant-payments/create-upi-intent', data);
+    return res.data;
+  },
+  getUpiIntents: async (params?: { bookingId?: string; rentRecordId?: string }) => {
+    const res = await apiClient.get('/tenant-payments/upi-intents', { params });
+    return res.data.payments;
+  },
+  verifyUpiStatus: async (data: { transactionReference: string }) => {
+    const res = await apiClient.post('/tenant-payments/verify-upi-status', data);
+    return res.data;
+  },
+};
+
 export const paymentService = {
   getPaymentPlans: async (params?: { residentId?: string; rentRecordId?: string }) => {
     const res = await apiClient.get('/payments/plans', { params });
@@ -176,6 +212,37 @@ export const paymentService = {
   recordCash: async (data: { residentId: string; rentRecordId: string; amount: number; remarks?: string; planType?: string }) => {
     const res = await apiClient.post('/payments/cash', data);
     return res.data;
+  },
+  createRazorpayOrder: async (data: {
+    rentRecordId?: string;
+    securityDepositId?: string;
+    residentId?: string;
+    paymentPurpose?: 'MONTHLY_RENT' | 'QUARTERLY_RENT' | 'YEARLY_RENT' | 'SECURITY_DEPOSIT' | 'RENT_AND_DEPOSIT' | 'OTHER';
+    planType?: 'monthly' | 'quarterly' | 'yearly';
+  }) => {
+    const res = await apiClient.post('/razorpay/create-order', data);
+    return res.data;
+  },
+  verifyRazorpayPayment: async (data: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) => {
+    const res = await apiClient.post('/razorpay/verify', data);
+    return res.data;
+  },
+  cancelRazorpayOrder: async (data: {
+    razorpay_order_id: string;
+    razorpay_payment_id?: string;
+    code?: string;
+    reason?: string;
+  }) => {
+    const res = await apiClient.post('/razorpay/cancel-order', data);
+    return res.data;
+  },
+  getRazorpayTransactions: async (params?: { status?: string; residentId?: string }) => {
+    const res = await apiClient.get('/razorpay/transactions', { params });
+    return res.data.transactions;
   },
   getReceipts: async (params?: { residentId?: string; propertyId?: string }) => {
     const res = await apiClient.get('/receipts', { params });
@@ -300,6 +367,10 @@ export const settingsService = {
     const res = await apiClient.get('/settings');
     return res.data.settings;
   },
+  getFullSettings: async () => {
+    const res = await apiClient.get('/settings');
+    return res.data;
+  },
   updateSettings: async (data: any) => {
     const res = await apiClient.put('/settings', data);
     return res.data.settings;
@@ -395,6 +466,31 @@ export const subscriptionService = {
   },
   savePlan: async (data: any) => {
     const res = await apiClient.post('/subscriptions/plans', data);
+    return res.data;
+  },
+  getMySubscription: async () => {
+    const res = await apiClient.get('/razorpay/subscription/status');
+    return res.data;
+  },
+  createRenewalOrder: async (data?: { planId?: string; billingCycle?: 'monthly' | 'yearly' }) => {
+    const res = await apiClient.post('/razorpay/subscription/renew/create-order', data || {});
+    return res.data;
+  },
+  verifyRenewalPayment: async (data: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string;
+    razorpay_signature: string;
+  }) => {
+    const res = await apiClient.post('/razorpay/subscription/renew/verify', data);
+    return res.data;
+  },
+  cancelRenewalOrder: async (data: {
+    razorpay_order_id: string;
+    razorpay_payment_id?: string;
+    code?: string;
+    reason?: string;
+  }) => {
+    const res = await apiClient.post('/razorpay/subscription/renew/cancel-order', data);
     return res.data;
   },
 };

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   IonPage,
   IonHeader,
@@ -32,21 +32,38 @@ import {
   cardOutline,
   flashOutline,
   walletOutline,
+  alertCircleOutline,
+  calendarOutline,
+  checkmarkCircleOutline,
+  arrowForwardOutline,
 } from 'ionicons/icons';
 import { useAuth } from '../../context/AuthContext';
-import { propertyService, settingsService, authService } from '../../services';
+import { propertyService, settingsService, authService, subscriptionService } from '../../services';
+import { loadRazorpayCheckoutScript } from '../../utils/razorpay';
 import { useHistory } from 'react-router-dom';
 
 const AdminProfilePage: React.FC = () => {
   const { user, logout, refreshUser } = useAuth();
   const [properties, setProperties] = useState<any[]>([]);
   const [appSettings, setAppSettings] = useState<any>(null);
+  const [ownerUpiDetails, setOwnerUpiDetails] = useState<{
+    upiId?: string;
+    accountHolderName?: string;
+    verificationStatus?: string;
+  } | null>(null);
   const [showLogoutAlert, setShowLogoutAlert] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [bankingModalOpen, setBankingModalOpen] = useState(false);
   const [lightBillingModalOpen, setLightBillingModalOpen] = useState(false);
   const [planDiscountModalOpen, setPlanDiscountModalOpen] = useState(false);
+  const [subscription, setSubscription] = useState<any>(null);
+  const [availablePlans, setAvailablePlans] = useState<any[]>([]);
+  const [renewModalOpen, setRenewModalOpen] = useState(false);
+  const [renewPlanId, setRenewPlanId] = useState<string>('starter');
+  const [renewCycle, setRenewCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const [renewing, setRenewing] = useState(false);
+  const renewLockRef = useRef(false);
 
   // Edit Form State
   const [editForm, setEditForm] = useState({
@@ -81,17 +98,34 @@ const AdminProfilePage: React.FC = () => {
 
   const fetchData = async () => {
     try {
-      const [props, sets, meRes] = await Promise.all([
+      const [props, settingsPayload, meRes, subRes] = await Promise.all([
         propertyService.getAll(),
-        settingsService.getSettings(),
+        settingsService.getFullSettings(),
         authService.getMe(),
+        subscriptionService.getMySubscription().catch(() => null),
       ]);
+      const sets = settingsPayload?.settings || settingsPayload;
       setProperties(props);
       setAppSettings(sets);
+      if (settingsPayload?.upiDetails) {
+        setOwnerUpiDetails(settingsPayload.upiDetails);
+      }
+      if (subRes?.subscription) {
+        setSubscription(subRes.subscription);
+        setRenewPlanId(subRes.subscription.planId || 'starter');
+        setRenewCycle(subRes.subscription.billingCycle === 'yearly' ? 'yearly' : 'monthly');
+      } else if (meRes?.subscription) {
+        setSubscription(meRes.subscription);
+        setRenewPlanId(meRes.subscription.planId || 'starter');
+        setRenewCycle(meRes.subscription.billingCycle === 'yearly' ? 'yearly' : 'monthly');
+      }
+      if (subRes?.availablePlans) {
+        setAvailablePlans(subRes.availablePlans);
+      }
       if (sets) {
         setBankingForm({
-          upiId: sets.upiId || '',
-          accountName: sets.bankDetails?.accountName || '',
+          upiId: settingsPayload?.upiDetails?.upiId || (sets.upiId && sets.upiId !== 'pgpay@upi' ? sets.upiId : ''),
+          accountName: settingsPayload?.upiDetails?.accountHolderName || sets.bankDetails?.accountName || '',
           accountNumber: sets.bankDetails?.accountNumber || '',
           ifscCode: sets.bankDetails?.ifscCode || '',
           bankName: sets.bankDetails?.bankName || '',
@@ -150,17 +184,28 @@ const AdminProfilePage: React.FC = () => {
 
   const handleSaveBanking = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanUpi = bankingForm.upiId.trim().toLowerCase();
+    const cleanHolder = bankingForm.accountName.trim();
+    if (cleanUpi && !/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(cleanUpi)) {
+      setToastMessage('Invalid UPI ID format. Expected format like username@bank (e.g. yourpg@okaxis).');
+      return;
+    }
     try {
       await settingsService.updateSettings({
-        upiId: bankingForm.upiId.trim(),
+        upiId: cleanUpi,
+        upiAccountHolderName: cleanHolder,
         bankDetails: {
-          accountName: bankingForm.accountName.trim(),
+          accountName: cleanHolder,
           accountNumber: bankingForm.accountNumber.trim(),
           ifscCode: bankingForm.ifscCode.trim().toUpperCase(),
           bankName: bankingForm.bankName.trim(),
         },
       });
-      setToastMessage('Bank account and UPI details updated!');
+      setToastMessage(
+        cleanUpi
+          ? 'UPI ID updated (format validated). Future tenant UPI requests will use this UPI ID.'
+          : 'Banking details updated!'
+      );
       setBankingModalOpen(false);
       await fetchData();
     } catch (err: any) {
@@ -202,6 +247,123 @@ const AdminProfilePage: React.FC = () => {
       setToastMessage(err.response?.data?.error || 'Failed to update plan discounts');
     }
   };
+
+  const handleRenewSubscription = async () => {
+    if (renewLockRef.current || renewing) return;
+    renewLockRef.current = true;
+    setRenewing(true);
+    let activeOrderId = '';
+
+    try {
+      const sdkLoaded = await loadRazorpayCheckoutScript();
+      if (!sdkLoaded || !window.Razorpay) {
+        throw new Error('Unable to load Razorpay Checkout. Please check your internet connection.');
+      }
+
+      const orderRes = await subscriptionService.createRenewalOrder({
+        planId: renewPlanId,
+        billingCycle: renewCycle,
+      });
+      activeOrderId = orderRes.orderId;
+
+      const rzp = new window.Razorpay({
+        key: orderRes.keyId,
+        amount: orderRes.amount,
+        currency: orderRes.currency || 'INR',
+        name: 'HostTech PG',
+        description: orderRes.description || 'PG Subscription Renewal',
+        order_id: orderRes.orderId,
+        prefill: {
+          name: orderRes.prefill?.name || user?.name || '',
+          email: orderRes.prefill?.email || user?.email || '',
+          contact: orderRes.prefill?.contact || '',
+        },
+        theme: { color: '#326d75' },
+        modal: {
+          backdropclose: false,
+          escape: true,
+          ondismiss: () => {
+            renewLockRef.current = false;
+            setRenewing(false);
+            setToastMessage('Subscription payment cancelled.');
+            if (activeOrderId) {
+              subscriptionService
+                .cancelRenewalOrder({
+                  razorpay_order_id: activeOrderId,
+                  code: 'CHECKOUT_DISMISSED',
+                  reason: 'Owner dismissed subscription renewal checkout.',
+                })
+                .catch(() => {});
+            }
+          },
+        },
+        handler: async (resp: {
+          razorpay_payment_id: string;
+          razorpay_order_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            const verifyRes = await subscriptionService.verifyRenewalPayment({
+              razorpay_order_id: resp.razorpay_order_id,
+              razorpay_payment_id: resp.razorpay_payment_id,
+              razorpay_signature: resp.razorpay_signature,
+            });
+            if (verifyRes?.subscription) {
+              setSubscription(verifyRes.subscription);
+            }
+            setRenewModalOpen(false);
+            setToastMessage('Subscription renewed and activated!');
+            await refreshUser();
+            await fetchData();
+          } catch (verifyErr: any) {
+            setToastMessage(
+              verifyErr?.response?.data?.error || verifyErr?.message || 'Renewal verification failed.'
+            );
+          } finally {
+            setRenewing(false);
+            renewLockRef.current = false;
+          }
+        },
+      });
+
+      rzp.on('payment.failed', (failResp: any) => {
+        const desc = failResp?.error?.description || failResp?.error?.reason || 'Payment failed.';
+        if (activeOrderId) {
+          subscriptionService
+            .cancelRenewalOrder({
+              razorpay_order_id: activeOrderId,
+              razorpay_payment_id: failResp?.error?.metadata?.payment_id,
+              code: failResp?.error?.code || 'PAYMENT_FAILED',
+              reason: desc,
+            })
+            .catch(() => {});
+        }
+        setToastMessage(`Payment Failed: ${desc}`);
+        setRenewing(false);
+        renewLockRef.current = false;
+      });
+
+      setRenewing(false);
+      rzp.open();
+    } catch (err: any) {
+      setToastMessage(err?.response?.data?.error || err?.message || 'Unable to start renewal payment.');
+      setRenewing(false);
+      renewLockRef.current = false;
+    }
+  };
+
+  const selectedRenewalPlan =
+    availablePlans.find((p) => p.planId === renewPlanId) ||
+    availablePlans[0] || {
+      planId: subscription?.planId || 'starter',
+      name: subscription?.planName || 'Starter Plan',
+      priceMonthly: subscription?.priceMonthly || 999,
+      priceYearly: subscription?.priceYearly || 9999,
+    };
+  const selectedRenewalAmount =
+    renewCycle === 'yearly'
+      ? Number(selectedRenewalPlan.priceYearly)
+      : Number(selectedRenewalPlan.priceMonthly);
 
   const history = useHistory();
 
@@ -294,6 +456,228 @@ const AdminProfilePage: React.FC = () => {
           </IonCardContent>
         </IonCard>
 
+        {/* Subscription Plan & Renewal Card */}
+        {subscription && (
+          <IonCard
+            style={{
+              margin: '0 0 16px 0',
+              background: '#ffffff',
+              border: subscription.isExpired
+                ? '2px solid #dc2626'
+                : subscription.isExpiringSoon
+                ? '2px solid #d97706'
+                : '1.5px solid #326d75',
+              borderRadius: '16px',
+            }}
+          >
+            <IonCardContent style={{ padding: '16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                <div>
+                  <span style={{ fontSize: '11px', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
+                    MY SUBSCRIPTION PLAN
+                  </span>
+                  <h3 style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a', margin: '4px 0 2px' }}>
+                    {subscription.planName}
+                  </h3>
+                  <div style={{ fontSize: '12px', color: '#475569' }}>
+                    {subscription.billingCycle === 'yearly' ? 'Annual Billing' : 'Monthly Billing'} • ₹
+                    {(subscription.renewalPrice || 0).toLocaleString('en-IN')} / {subscription.billingCycle === 'yearly' ? 'yr' : 'mo'}
+                  </div>
+                </div>
+                <IonBadge
+                  color={
+                    subscription.isExpired
+                      ? 'danger'
+                      : subscription.isExpiringSoon
+                      ? 'warning'
+                      : subscription.status === 'active'
+                      ? 'success'
+                      : 'primary'
+                  }
+                  style={{ padding: '5px 10px', fontSize: '11px', fontWeight: 800 }}
+                >
+                  {subscription.isExpired
+                    ? 'EXPIRED'
+                    : subscription.isExpiringSoon
+                    ? 'EXPIRING SOON'
+                    : String(subscription.status || 'ACTIVE').toUpperCase()}
+                </IonBadge>
+              </div>
+
+              {(subscription.isExpired || subscription.isExpiringSoon) && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '8px',
+                    background: subscription.isExpired ? '#fef2f2' : '#fffbeb',
+                    border: subscription.isExpired ? '1px solid #fecaca' : '1px solid #fde68a',
+                    color: subscription.isExpired ? '#991b1b' : '#92400e',
+                    borderRadius: '10px',
+                    padding: '10px 12px',
+                    marginBottom: '12px',
+                    fontSize: '12px',
+                  }}
+                >
+                  <IonIcon icon={alertCircleOutline} style={{ fontSize: '18px', flexShrink: 0, marginTop: '1px' }} />
+                  <span>
+                    {subscription.isExpired
+                      ? `Your subscription expired ${Math.abs(subscription.daysRemaining || 0)} day(s) ago. Renew now to keep uninterrupted access.`
+                      : subscription.daysRemaining === 0
+                      ? 'Your subscription expires TODAY. Renew now to continue your plan seamlessly.'
+                      : `Your subscription expires in ${subscription.daysRemaining} day(s) (< 7 days remaining). Continue your plan now so nothing gets interrupted.`}
+                  </span>
+                </div>
+              )}
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '10px',
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '12px',
+                  padding: '12px',
+                  marginBottom: '12px',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '10px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+                    Valid Until
+                  </div>
+                  <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <IonIcon icon={calendarOutline} style={{ color: '#326d75' }} />
+                    {subscription.subscriptionEndDate
+                      ? new Date(subscription.subscriptionEndDate).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })
+                      : 'N/A'}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '10px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+                    Days Remaining
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '13px',
+                      fontWeight: 800,
+                      color: subscription.isExpired
+                        ? '#dc2626'
+                        : subscription.isExpiringSoon
+                        ? '#d97706'
+                        : '#0f766e',
+                      marginTop: '2px',
+                    }}
+                  >
+                    {subscription.daysRemaining === null
+                      ? 'Active'
+                      : subscription.daysRemaining < 0
+                      ? `Expired (${Math.abs(subscription.daysRemaining)}d ago)`
+                      : subscription.daysRemaining === 0
+                      ? 'Expires today'
+                      : `${subscription.daysRemaining} days left`}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '10px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+                    Plan Capacity
+                  </div>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#334155', marginTop: '2px' }}>
+                    Up to {subscription.maxProperties} PG • {subscription.maxRooms} Rooms
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '10px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>
+                    Started On
+                  </div>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#334155', marginTop: '2px' }}>
+                    {subscription.subscriptionStartDate
+                      ? new Date(subscription.subscriptionStartDate).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })
+                      : 'N/A'}
+                  </div>
+                </div>
+              </div>
+
+              {Array.isArray(subscription.features) && subscription.features.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '14px' }}>
+                  {subscription.features.map((feat: string) => (
+                    <span
+                      key={feat}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontSize: '11px',
+                        background: '#f0fdfa',
+                        color: '#115e59',
+                        padding: '3px 8px',
+                        borderRadius: '999px',
+                        border: '1px solid #ccfbf1',
+                      }}
+                    >
+                      <IonIcon icon={checkmarkCircleOutline} /> {feat}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <IonButton
+                expand="block"
+                disabled={renewing}
+                style={{
+                  '--background': subscription.isExpired || subscription.isExpiringSoon ? '#d97706' : '#326d75',
+                  fontWeight: 800,
+                  height: '44px',
+                }}
+                onClick={() => setRenewModalOpen(true)}
+              >
+                {subscription.isExpired ? 'Renew Subscription Now' : 'Continue / Renew Plan via Razorpay'}
+                <IonIcon icon={arrowForwardOutline} slot="end" />
+              </IonButton>
+
+              {Array.isArray(subscription.recentPayments) && subscription.recentPayments.length > 0 && (
+                <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid #e2e8f0' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 800, color: '#64748b', marginBottom: '8px', textTransform: 'uppercase' }}>
+                    Recent Subscription Payments
+                  </div>
+                  {subscription.recentPayments.slice(0, 3).map((tx: any) => (
+                    <div
+                      key={tx._id || tx.razorpayOrderId}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: '12px',
+                        padding: '6px 0',
+                        borderBottom: '1px dashed #e2e8f0',
+                      }}
+                    >
+                      <div>
+                        <strong style={{ color: '#0f172a' }}>₹{Number(tx.amount || 0).toLocaleString('en-IN')}</strong>{' '}
+                        <span style={{ color: '#64748b' }}>({String(tx.planType || '').toUpperCase()})</span>
+                        <div style={{ fontSize: '10px', color: '#94a3b8' }}>
+                          {tx.razorpayPaymentId || tx.razorpayOrderId}
+                        </div>
+                      </div>
+                      <IonBadge color={tx.status === 'SUCCESS' ? 'success' : tx.status === 'FAILED' ? 'danger' : 'medium'}>
+                        {tx.status}
+                      </IonBadge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </IonCardContent>
+          </IonCard>
+        )}
+
         {/* Managed Properties */}
         <IonCard style={{ margin: '0 0 16px 0', border: '1px solid #e2e8f0' }}>
           <IonCardContent style={{ padding: '16px' }}>
@@ -331,10 +715,31 @@ const AdminProfilePage: React.FC = () => {
             <IonList lines="full">
               <IonItem>
                 <IonLabel>
-                  <p style={{ fontSize: '11px', color: '#64748b' }}>Official UPI ID</p>
-                  <h4 style={{ fontWeight: '700', color: '#326d75' }}>
-                    {appSettings?.upiId || 'Not configured yet'}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <p style={{ fontSize: '11px', color: '#64748b', margin: 0 }}>Official UPI ID</p>
+                    <IonBadge
+                      color={
+                        ownerUpiDetails?.verificationStatus === 'VERIFIED'
+                          ? 'success'
+                          : ownerUpiDetails?.verificationStatus === 'FORMAT_VALIDATED'
+                          ? 'primary'
+                          : 'medium'
+                      }
+                      style={{ fontSize: '10px' }}
+                    >
+                      {ownerUpiDetails?.verificationStatus === 'VERIFIED'
+                        ? 'VERIFIED'
+                        : ownerUpiDetails?.verificationStatus === 'FORMAT_VALIDATED'
+                        ? 'FORMAT VALIDATED'
+                        : 'UNVERIFIED'}
+                    </IonBadge>
+                  </div>
+                  <h4 style={{ fontWeight: '700', color: '#326d75', marginTop: '4px' }}>
+                    {ownerUpiDetails?.upiId || (appSettings?.upiId && appSettings.upiId !== 'pgpay@upi' ? appSettings.upiId : 'Not configured yet')}
                   </h4>
+                  <small style={{ color: '#64748b' }}>
+                    Account Holder: {ownerUpiDetails?.accountHolderName || appSettings?.bankDetails?.accountName || user?.name || 'Not set'}
+                  </small>
                 </IonLabel>
               </IonItem>
               <IonItem>
@@ -505,7 +910,7 @@ const AdminProfilePage: React.FC = () => {
           <IonContent className="ion-padding">
             <form onSubmit={handleSaveBanking}>
               <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '16px' }}>
-                Tenants will send their monthly rent to this UPI ID or Bank Account:
+                Tenants initiate future UPI rent payments to this UPI ID. Format validation checks syntax only; existing historical payment snapshots are preserved.
               </p>
 
               <IonItem lines="inset" style={{ '--padding-start': '0', marginBottom: '14px' }}>
@@ -518,7 +923,7 @@ const AdminProfilePage: React.FC = () => {
               </IonItem>
 
               <IonItem lines="inset" style={{ '--padding-start': '0', marginBottom: '14px' }}>
-                <IonLabel position="stacked" style={{ fontWeight: '600' }}>Account Holder Name</IonLabel>
+                <IonLabel position="stacked" style={{ fontWeight: '600' }}>UPI Account Holder Name</IonLabel>
                 <IonInput
                   placeholder="e.g. PG Owner or Property Name"
                   value={bankingForm.accountName}
@@ -700,6 +1105,102 @@ const AdminProfilePage: React.FC = () => {
                 Save Discount Settings
               </IonButton>
             </form>
+          </IonContent>
+        </IonModal>
+
+        {/* Subscription Renewal Modal */}
+        <IonModal isOpen={renewModalOpen} onDidDismiss={() => !renewing && setRenewModalOpen(false)}>
+          <IonHeader>
+            <IonToolbar>
+              <IonTitle>Continue / Renew Plan</IonTitle>
+              <IonButtons slot="end">
+                <IonButton disabled={renewing} onClick={() => setRenewModalOpen(false)}>
+                  <IonIcon icon={closeOutline} />
+                </IonButton>
+              </IonButtons>
+            </IonToolbar>
+          </IonHeader>
+          <IonContent className="ion-padding">
+            <div style={{ marginBottom: '14px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '8px' }}>
+                Billing Cycle
+              </div>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <IonButton
+                  expand="block"
+                  style={{ flex: 1, '--background': renewCycle === 'monthly' ? '#326d75' : undefined, '--border-color': '#326d75', '--color': renewCycle === 'monthly' ? '#fff' : '#326d75' }}
+                  fill={renewCycle === 'monthly' ? 'solid' : 'outline'}
+                  onClick={() => setRenewCycle('monthly')}
+                >
+                  Monthly
+                </IonButton>
+                <IonButton
+                  expand="block"
+                  style={{ flex: 1, '--background': renewCycle === 'yearly' ? '#326d75' : undefined, '--border-color': '#326d75', '--color': renewCycle === 'yearly' ? '#fff' : '#326d75' }}
+                  fill={renewCycle === 'yearly' ? 'solid' : 'outline'}
+                  onClick={() => setRenewCycle('yearly')}
+                >
+                  Yearly (Save ~17%)
+                </IonButton>
+              </div>
+            </div>
+
+            <div style={{ marginBottom: '16px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#475569', marginBottom: '8px' }}>
+                Select Plan to Continue
+              </div>
+              {(availablePlans.length > 0
+                ? availablePlans
+                : [
+                    { planId: 'starter', name: 'Starter Plan', priceMonthly: 999, priceYearly: 9999, maxRooms: 15, maxProperties: 1 },
+                    { planId: 'growth', name: 'Growth Plan', priceMonthly: 1999, priceYearly: 19999, maxRooms: 50, maxProperties: 3 },
+                    { planId: 'pro', name: 'Pro Enterprise', priceMonthly: 3499, priceYearly: 34999, maxRooms: 200, maxProperties: 10 },
+                  ]
+              ).map((p: any) => {
+                const selected = renewPlanId === p.planId;
+                const price = renewCycle === 'yearly' ? p.priceYearly : p.priceMonthly;
+                return (
+                  <div
+                    key={p.planId}
+                    onClick={() => setRenewPlanId(p.planId)}
+                    style={{
+                      border: selected ? '2px solid #326d75' : '1px solid #cbd5e1',
+                      background: selected ? '#f0fdfa' : '#ffffff',
+                      borderRadius: '12px',
+                      padding: '12px 14px',
+                      marginBottom: '10px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <div>
+                      <strong style={{ fontSize: '14px', color: '#0f172a' }}>{p.name}</strong>
+                      <div style={{ fontSize: '11px', color: '#64748b' }}>
+                        Up to {p.maxProperties} PG • {p.maxRooms} Rooms
+                      </div>
+                    </div>
+                    <strong style={{ fontSize: '15px', color: '#326d75' }}>
+                      ₹{Number(price).toLocaleString('en-IN')}
+                    </strong>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '12px', marginBottom: '16px', fontSize: '12px', color: '#475569' }}>
+              Your renewed validity extends cleanly from your current expiry date (remaining days are preserved).
+            </div>
+
+            <IonButton
+              expand="block"
+              disabled={renewing}
+              style={{ '--background': '#326d75', height: '48px', fontWeight: 800 }}
+              onClick={handleRenewSubscription}
+            >
+              {renewing ? 'Opening Razorpay...' : `Proceed to Pay ₹${selectedRenewalAmount.toLocaleString('en-IN')}`}
+            </IonButton>
           </IonContent>
         </IonModal>
 
