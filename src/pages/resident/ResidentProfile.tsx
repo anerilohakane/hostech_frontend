@@ -150,7 +150,7 @@ const ResidentProfilePage: React.FC = () => {
               {profile?.fullName || user?.name || 'Resident'}
             </h2>
             <p style={{ margin: '0 0 10px 0', fontSize: '13px', color: '#64748b' }}>
-              {profile?.occupation || 'Resident'} • {profile?.companyOrCollege || 'PG Member'}
+              {profile?.gender ? `${profile.gender} • ` : ''}{profile?.occupation || 'Resident'} • {profile?.companyOrCollege || 'PG Member'}
             </p>
             <IonBadge color={profile?.status === 'Active' ? 'success' : 'warning'}>
               {profile?.status || 'Active'}

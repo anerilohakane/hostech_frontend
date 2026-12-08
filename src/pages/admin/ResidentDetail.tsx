@@ -384,6 +384,12 @@ const ResidentDetail: React.FC = () => {
                     <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ht-text, #303b3c)' }}>{resident.emergencyContactNumber}</div>
                   </div>
                   <div>
+                    <div style={{ fontSize: '11px', color: '#818b89' }}>GENDER</div>
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ht-text, #303b3c)' }}>
+                      {resident.gender || 'Not specified'}
+                    </div>
+                  </div>
+                  <div>
                     <div style={{ fontSize: '11px', color: '#818b89' }}>OCCUPATION / COMPANY</div>
                     <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--ht-text, #303b3c)' }}>
                       {resident.occupation} {resident.companyOrCollege ? `• ${resident.companyOrCollege}` : ''}
@@ -486,7 +492,7 @@ const ResidentDetail: React.FC = () => {
                     </IonLabel>
                     <div slot="end" style={{ textAlign: 'right' }}>
                       <div style={{ fontWeight: 800, fontSize: '15px', color: 'var(--ht-text, #303b3c)' }}>₹{r.rentAmount?.toLocaleString('en-IN')}</div>
-                      <span className={r.status === 'Paid' ? 'badge-tag badge-paid' : 'badge-tag badge-overdue'}>
+                      <span className={r.status === 'Paid' ? 'badge-tag badge-paid' : r.status === 'Upcoming' ? 'badge-tag badge-pending' : 'badge-tag badge-overdue'}>
                         {r.status}
                       </span>
                     </div>

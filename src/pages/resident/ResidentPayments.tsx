@@ -86,11 +86,12 @@ const ResidentPayments: React.FC = () => {
                         {r.rentMonth}
                       </h3>
                       <p style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
-                        Due on: {new Date(r.dueDate).toLocaleDateString('en-IN')}
+                        Pay till: {new Date(r.dueDate).toLocaleDateString('en-IN')}
+                        {r.reminderStartDate ? ` • Reminder from: ${new Date(r.reminderStartDate).toLocaleDateString('en-IN')}` : ''}
                       </p>
                     </div>
 
-                    <IonBadge color={r.status === 'Paid' ? 'success' : r.status === 'Verification Pending' ? 'warning' : 'danger'}>
+                    <IonBadge color={r.status === 'Paid' ? 'success' : r.status === 'Verification Pending' ? 'warning' : r.status === 'Upcoming' ? 'primary' : 'danger'}>
                       {r.status}
                     </IonBadge>
                   </div>

@@ -105,6 +105,33 @@ const AdminDashboard: React.FC = () => {
             </IonCardContent></IonCard>
           </section>
 
+          {/* Payment Plan Distribution Section */}
+          <div className="section-heading" style={{ marginTop: '20px' }}>
+            <div>
+              <span className="eyebrow">COLLECTION & DURATION</span>
+              <h2>Tenant Payment Plans</h2>
+            </div>
+            <span className="period-label">Flexible Durations</span>
+          </div>
+
+          <section style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '16px' }}>
+            <div style={{ background: '#ffffff', borderRadius: '14px', padding: '12px', border: '1px solid #e2e8f0', textAlign: 'center' }}>
+              <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase', display: 'block' }}>Monthly (1m)</span>
+              <strong style={{ fontSize: '18px', color: '#0f172a', display: 'block', margin: '4px 0' }}>{cards.planBreakdown?.monthly ?? 0}</strong>
+              <small style={{ color: '#16a34a', fontWeight: 700, fontSize: '11px' }}>{money(cards.planCollection?.monthly || 0)}</small>
+            </div>
+            <div style={{ background: '#f0fdfa', borderRadius: '14px', padding: '12px', border: '1.5px solid #0f766e', textAlign: 'center' }}>
+              <span style={{ fontSize: '11px', color: '#0f766e', fontWeight: 800, textTransform: 'uppercase', display: 'block' }}>Quarterly (6m)</span>
+              <strong style={{ fontSize: '18px', color: '#0f766e', display: 'block', margin: '4px 0' }}>{cards.planBreakdown?.quarterly ?? 0}</strong>
+              <small style={{ color: '#0f766e', fontWeight: 700, fontSize: '11px' }}>{money(cards.planCollection?.quarterly || 0)}</small>
+            </div>
+            <div style={{ background: '#ffffff', borderRadius: '14px', padding: '12px', border: '1px solid #e2e8f0', textAlign: 'center' }}>
+              <span style={{ fontSize: '11px', color: '#64748b', fontWeight: 800, textTransform: 'uppercase', display: 'block' }}>Yearly (12m)</span>
+              <strong style={{ fontSize: '18px', color: '#0f172a', display: 'block', margin: '4px 0' }}>{cards.planBreakdown?.yearly ?? 0}</strong>
+              <small style={{ color: '#16a34a', fontWeight: 700, fontSize: '11px' }}>{money(cards.planCollection?.yearly || 0)}</small>
+            </div>
+          </section>
+
           <section className="quick-actions">
             <IonButton expand="block" onClick={() => history.push('/admin/residents')}>+ Add a resident</IonButton>
             <IonButton expand="block" fill="outline" onClick={() => history.push('/admin/payments')}>Review payments <span className="action-count">{cards.pendingPaymentVerification ?? 0}</span></IonButton>

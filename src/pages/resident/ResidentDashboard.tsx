@@ -39,8 +39,20 @@ const ResidentDashboard: React.FC = () => {
   useEffect(() => { loadData(); }, []);
   const doRefresh = async (event: CustomEvent) => { await loadData(); event.detail.complete(); };
   const outstanding = currentRent?.outstandingAmount ?? 0;
-  const rentIsDue = outstanding > 0;
+  const isUpcoming = currentRent?.status === 'Upcoming';
+  const rentIsDue = outstanding > 0 && !isUpcoming;
   const roomNumber = profile?.roomId?.roomNumber;
+
+  // Plan & Date calculations
+  const paymentPlan = profile?.paymentPlan || 'monthly';
+  const lastPaymentAmount = profile?.lastPaymentAmount || 0;
+  const paidUntilDate = profile?.paidUntilDate;
+
+  // Next due date: if tenant is covered by paidUntilDate beyond currentRent, use paidUntilDate; otherwise currentRent.dueDate
+  const effectiveDueDate = currentRent?.dueDate ? new Date(currentRent.dueDate) : paidUntilDate ? new Date(paidUntilDate) : null;
+  const reminderStartDate = currentRent?.reminderStartDate ? new Date(currentRent.reminderStartDate) : null;
+  const today = new Date();
+  const remainingDays = effectiveDueDate ? Math.ceil((effectiveDueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) : null;
 
   return (
     <IonPage className="resident-dashboard">
@@ -69,7 +81,18 @@ const ResidentDashboard: React.FC = () => {
 
           <section className={`rent-summary ${rentIsDue ? 'rent-due' : 'rent-clear'}`}>
             <div className="rent-summary-top">
-              <div><span className="section-kicker">RENT & BILLING</span><h2>{rentIsDue ? 'Your rent is due' : 'You’re all caught up'}</h2></div>
+              <div>
+                <span className="section-kicker">RENT & BILLING</span>
+                <h2>
+                  {isUpcoming
+                    ? 'Upcoming Rent Cycle'
+                    : rentIsDue
+                    ? currentRent?.status === 'Overdue'
+                      ? 'Your rent is overdue'
+                      : 'Your rent is due'
+                    : 'You’re all caught up'}
+                </h2>
+              </div>
               <span className={`rent-status ${rentIsDue ? 'status-due' : 'status-paid'}`}>{currentRent?.status || (loading ? 'Checking' : 'Paid')}</span>
             </div>
             <div className="rent-amount">₹{outstanding.toLocaleString('en-IN')}</div>
@@ -116,9 +139,64 @@ const ResidentDashboard: React.FC = () => {
                 </div>
               </div>
             )}
-            <div className="rent-due-date"><IonIcon icon={calendarOutline} /> {currentRent?.dueDate ? `Due ${new Date(currentRent.dueDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : 'Current balance'}</div>
+            <div className="rent-due-date">
+              <IonIcon icon={calendarOutline} />{' '}
+              {effectiveDueDate
+                ? `Pay Till: ${effectiveDueDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                : 'Current balance'}
+              {reminderStartDate && (
+                <span style={{ display: 'block', fontSize: '11px', color: '#e2e8f0', marginTop: '2px', marginLeft: '20px' }}>
+                  Reminder window starts: {reminderStartDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} onwards
+                </span>
+              )}
+              {remainingDays !== null && (
+                <span
+                  style={{
+                    marginLeft: '8px',
+                    padding: '2px 8px',
+                    borderRadius: '12px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    background: remainingDays < 0 ? '#fee2e2' : remainingDays <= 3 ? '#fef3c7' : 'rgba(255, 255, 255, 0.2)',
+                    color: remainingDays < 0 ? '#b91c1c' : remainingDays <= 3 ? '#92400e' : '#ffffff',
+                  }}
+                >
+                  {remainingDays < 0 ? `${Math.abs(remainingDays)}d overdue` : remainingDays === 0 ? 'Due today' : `${remainingDays}d remaining`}
+                </span>
+              )}
+            </div>
+
+            {/* Current Payment Plan & Coverage Banner */}
+            <div
+              style={{
+                marginTop: '12px',
+                padding: '10px 14px',
+                background: 'rgba(255, 255, 255, 0.12)',
+                borderRadius: '12px',
+                fontSize: '12px',
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '8px',
+              }}
+            >
+              <div>
+                <span style={{ color: '#fef08a', textTransform: 'uppercase', fontSize: '10px', fontWeight: 800 }}>Payment Plan</span>
+                <strong style={{ display: 'block', color: '#ffffff', textTransform: 'capitalize', fontSize: '13px' }}>
+                  {paymentPlan} Plan
+                </strong>
+              </div>
+              <div>
+                <span style={{ color: '#fef08a', textTransform: 'uppercase', fontSize: '10px', fontWeight: 800 }}>Last Paid</span>
+                <strong style={{ display: 'block', color: '#ffffff', fontSize: '13px' }}>
+                  {lastPaymentAmount > 0 ? `₹${lastPaymentAmount.toLocaleString('en-IN')}` : 'None recorded'}
+                </strong>
+              </div>
+            </div>
+
             <div className="rent-actions">
-              {rentIsDue && <IonButton onClick={() => history.push('/resident/pay')}><IonIcon icon={cardOutline} slot="start" /> Pay rent</IonButton>}
+              <IonButton onClick={() => history.push('/resident/pay')} style={{ fontWeight: 800 }}>
+                <IonIcon icon={cardOutline} slot="start" /> Make Next Payment
+              </IonButton>
               <IonButton fill="outline" onClick={() => history.push('/resident/history')}>Payment history</IonButton>
             </div>
           </section>

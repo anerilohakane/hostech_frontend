@@ -151,6 +151,10 @@ export const rentService = {
 };
 
 export const paymentService = {
+  getPaymentPlans: async (params?: { residentId?: string; rentRecordId?: string }) => {
+    const res = await apiClient.get('/payments/plans', { params });
+    return res.data;
+  },
   getSubmissions: async (params?: { status?: string; residentId?: string }) => {
     const res = await apiClient.get('/payments', { params });
     return res.data.payments;
@@ -169,7 +173,7 @@ export const paymentService = {
     const res = await apiClient.post(`/payments/${id}/verify`, { action: 'reject', rejectionReason });
     return res.data;
   },
-  recordCash: async (data: { residentId: string; rentRecordId: string; amount: number; remarks?: string }) => {
+  recordCash: async (data: { residentId: string; rentRecordId: string; amount: number; remarks?: string; planType?: string }) => {
     const res = await apiClient.post('/payments/cash', data);
     return res.data;
   },

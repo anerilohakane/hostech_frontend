@@ -46,6 +46,7 @@ const AdminProfilePage: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [bankingModalOpen, setBankingModalOpen] = useState(false);
   const [lightBillingModalOpen, setLightBillingModalOpen] = useState(false);
+  const [planDiscountModalOpen, setPlanDiscountModalOpen] = useState(false);
 
   // Edit Form State
   const [editForm, setEditForm] = useState({
@@ -71,6 +72,13 @@ const AdminProfilePage: React.FC = () => {
     electricityFixedMonthly: 500,
   });
 
+  // Plan Discount Form State
+  const [discountForm, setDiscountForm] = useState({
+    enablePlanDiscounts: false,
+    quarterlyDiscountPercent: 5,
+    yearlyDiscountPercent: 10,
+  });
+
   const fetchData = async () => {
     try {
       const [props, sets, meRes] = await Promise.all([
@@ -94,6 +102,13 @@ const AdminProfilePage: React.FC = () => {
           electricityRatePerUnit: Number(sets.electricityRatePerUnit) || 10,
           electricityFixedMonthly: Number(sets.electricityFixedMonthly) || 500,
         });
+        if (sets.planDiscounts) {
+          setDiscountForm({
+            enablePlanDiscounts: Boolean(sets.planDiscounts.enablePlanDiscounts),
+            quarterlyDiscountPercent: Number(sets.planDiscounts.quarterlyDiscountPercent) || 5,
+            yearlyDiscountPercent: Number(sets.planDiscounts.yearlyDiscountPercent) || 10,
+          });
+        }
       }
       if (meRes?.user) {
         setEditForm({
@@ -167,6 +182,24 @@ const AdminProfilePage: React.FC = () => {
       await fetchData();
     } catch (err: any) {
       setToastMessage(err.response?.data?.error || 'Failed to update light billing configuration');
+    }
+  };
+
+  const handleSaveDiscounts = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await settingsService.updateSettings({
+        planDiscounts: {
+          enablePlanDiscounts: discountForm.enablePlanDiscounts,
+          quarterlyDiscountPercent: Number(discountForm.quarterlyDiscountPercent) || 0,
+          yearlyDiscountPercent: Number(discountForm.yearlyDiscountPercent) || 0,
+        },
+      });
+      setToastMessage('Plan discount settings updated!');
+      setPlanDiscountModalOpen(false);
+      await fetchData();
+    } catch (err: any) {
+      setToastMessage(err.response?.data?.error || 'Failed to update plan discounts');
     }
   };
 
@@ -348,6 +381,40 @@ const AdminProfilePage: React.FC = () => {
                       {appSettings?.electricityBillingType === 'per_unit'
                         ? `Metered: ₹${appSettings?.electricityRatePerUnit || 10} / unit`
                         : `Fixed: ₹${appSettings?.electricityFixedMonthly || 500} / tenant / month`}
+                    </h4>
+                  </IonLabel>
+                </IonItem>
+              )}
+            </IonList>
+          </IonCardContent>
+        </IonCard>
+
+        {/* Plan Discounts Configuration Card */}
+        <IonCard style={{ margin: '0 0 16px 0', border: '1px solid #e2e8f0' }}>
+          <IonCardContent style={{ padding: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <h3 style={{ fontSize: '15px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
+                Quarterly & Yearly Discounts
+              </h3>
+              <IonButton size="small" fill="outline" color="tertiary" onClick={() => setPlanDiscountModalOpen(true)}>
+                Manage Discounts
+              </IonButton>
+            </div>
+            <IonList lines="full">
+              <IonItem>
+                <IonLabel>
+                  <p style={{ fontSize: '11px', color: '#64748b' }}>Discounts Allowed by Admin</p>
+                  <h4 style={{ fontWeight: '700', color: appSettings?.planDiscounts?.enablePlanDiscounts ? '#10b981' : '#64748b' }}>
+                    {appSettings?.planDiscounts?.enablePlanDiscounts ? '✓ Enabled (Discount Applied to Plans)' : '✗ Disabled (Tenants Pay Standard Duration)'}
+                  </h4>
+                </IonLabel>
+              </IonItem>
+              {appSettings?.planDiscounts?.enablePlanDiscounts && (
+                <IonItem>
+                  <IonLabel>
+                    <p style={{ fontSize: '11px', color: '#64748b' }}>Discount Rates</p>
+                    <h4 style={{ fontWeight: '600' }}>
+                      Quarterly (6m): {appSettings?.planDiscounts?.quarterlyDiscountPercent || 0}% • Yearly (12m): {appSettings?.planDiscounts?.yearlyDiscountPercent || 0}%
                     </h4>
                   </IonLabel>
                 </IonItem>
@@ -574,6 +641,63 @@ const AdminProfilePage: React.FC = () => {
 
               <IonButton expand="block" type="submit" color="primary" style={{ height: '48px', fontWeight: 700 }}>
                 Save Light Bill Settings
+              </IonButton>
+            </form>
+          </IonContent>
+        </IonModal>
+
+        {/* Plan Discount Settings Modal */}
+        <IonModal isOpen={planDiscountModalOpen} onDidDismiss={() => setPlanDiscountModalOpen(false)}>
+          <IonHeader>
+            <IonToolbar>
+              <IonTitle>Payment Plan Discounts</IonTitle>
+              <IonButtons slot="end">
+                <IonButton onClick={() => setPlanDiscountModalOpen(false)}>Close</IonButton>
+              </IonButtons>
+            </IonToolbar>
+          </IonHeader>
+          <IonContent className="ion-padding">
+            <form onSubmit={handleSaveDiscounts}>
+              <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '16px' }}>
+                Discounts are optional. If enabled, tenants who select Quarterly (6 months) or Yearly (12 months) payment plans will receive the discount configured below. If disabled, tenants pay the full standard room rent for the entire duration.
+              </p>
+
+              <IonItem lines="none" style={{ '--padding-start': '0', marginBottom: '16px' }}>
+                <IonLabel style={{ fontWeight: 700 }}>Allow Plan Discounts</IonLabel>
+                <input
+                  type="checkbox"
+                  checked={discountForm.enablePlanDiscounts}
+                  onChange={(e) => setDiscountForm({ ...discountForm, enablePlanDiscounts: e.target.checked })}
+                  style={{ width: '22px', height: '22px', accentColor: '#326d75', cursor: 'pointer' }}
+                />
+              </IonItem>
+
+              {discountForm.enablePlanDiscounts && (
+                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1px solid #e2e8f0', marginBottom: '20px' }}>
+                  <IonItem lines="inset" style={{ '--padding-start': '0', marginBottom: '16px' }}>
+                    <IonLabel position="stacked" style={{ fontWeight: '600' }}>Quarterly (6 Months) Discount %</IonLabel>
+                    <IonInput
+                      type="number"
+                      placeholder="5"
+                      value={discountForm.quarterlyDiscountPercent}
+                      onIonChange={(e) => setDiscountForm({ ...discountForm, quarterlyDiscountPercent: Number(e.detail.value) })}
+                    />
+                  </IonItem>
+
+                  <IonItem lines="inset" style={{ '--padding-start': '0', marginBottom: '8px' }}>
+                    <IonLabel position="stacked" style={{ fontWeight: '600' }}>Yearly (12 Months) Discount %</IonLabel>
+                    <IonInput
+                      type="number"
+                      placeholder="10"
+                      value={discountForm.yearlyDiscountPercent}
+                      onIonChange={(e) => setDiscountForm({ ...discountForm, yearlyDiscountPercent: Number(e.detail.value) })}
+                    />
+                  </IonItem>
+                </div>
+              )}
+
+              <IonButton expand="block" type="submit" color="primary" style={{ height: '48px', fontWeight: 700 }}>
+                Save Discount Settings
               </IonButton>
             </form>
           </IonContent>

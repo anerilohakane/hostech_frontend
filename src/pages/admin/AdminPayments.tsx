@@ -42,6 +42,7 @@ const AdminPayments: React.FC = () => {
   const [cashResidentId, setCashResidentId] = useState('');
   const [cashRentRecordId, setCashRentRecordId] = useState('');
   const [cashAmount, setCashAmount] = useState<number>(0);
+  const [cashPlanType, setCashPlanType] = useState<'monthly' | 'quarterly' | 'yearly'>('monthly');
   const [cashRemarks, setCashRemarks] = useState('');
 
   const loadData = async () => {
@@ -93,7 +94,8 @@ const AdminPayments: React.FC = () => {
     setCashResidentId(resId);
     if (!resId) return;
     try {
-      const records = await rentService.getRentRecords({ residentId: resId, status: 'Unpaid' });
+      const allRecords = await rentService.getRentRecords({ residentId: resId });
+      const records = (allRecords || []).filter((r: any) => r.status !== 'Paid');
       setRentRecords(records);
       if (records.length > 0) {
         setCashRentRecordId(records[0]._id);
@@ -116,6 +118,7 @@ const AdminPayments: React.FC = () => {
         rentRecordId: cashRentRecordId,
         amount: Number(cashAmount),
         remarks: cashRemarks,
+        planType: cashPlanType,
       });
       setToastMessage('Cash payment recorded and official receipt generated!');
       setCashRemarks('');
@@ -163,8 +166,13 @@ const AdminPayments: React.FC = () => {
                         {sub.residentId?.fullName || 'Resident'}
                       </h3>
                       <p style={{ margin: '0 0 4px 0', fontSize: '13px', color: '#94a3b8' }}>
-                        Rent Month: <strong style={{ color: '#ffffff' }}>{sub.rentMonth}</strong> • Method: <strong style={{ color: '#ffffff' }}>{sub.paymentMethod}</strong>
+                        Rent Month: <strong style={{ color: '#ffffff' }}>{sub.rentMonth}</strong> • Plan: <strong style={{ color: '#facc15', textTransform: 'capitalize' }}>{sub.planType || 'monthly'} ({sub.planDurationMonths || 1} mo)</strong> • Method: <strong style={{ color: '#ffffff' }}>{sub.paymentMethod}</strong>
                       </p>
+                      {sub.periodCovered && (
+                        <p style={{ margin: '0 0 4px 0', fontSize: '12px', color: '#38bdf8' }}>
+                          Period Covered: <strong>{sub.periodCovered}</strong>
+                        </p>
+                      )}
                       <p style={{ margin: '0 0 4px 0', fontSize: '13px', color: '#64748b' }}>
                         UTR / Txn ID: <code style={{ color: '#38bdf8' }}>{sub.transactionId || 'None'}</code>
                       </p>
@@ -268,6 +276,18 @@ const AdminPayments: React.FC = () => {
                         {rec.rentMonth} (Outstanding: ₹{rec.outstandingAmount})
                       </IonSelectOption>
                     ))}
+                  </IonSelect>
+                </IonItem>
+
+                <IonItem lines="inset" style={{ '--padding-start': '0px', marginBottom: '16px' }}>
+                  <IonLabel position="stacked" style={{ fontWeight: '600' }}>Payment Plan</IonLabel>
+                  <IonSelect
+                    value={cashPlanType}
+                    onIonChange={(e) => setCashPlanType(e.detail.value)}
+                  >
+                    <IonSelectOption value="monthly">Monthly (1 Month)</IonSelectOption>
+                    <IonSelectOption value="quarterly">Quarterly (6 Months)</IonSelectOption>
+                    <IonSelectOption value="yearly">Yearly (12 Months)</IonSelectOption>
                   </IonSelect>
                 </IonItem>
 
