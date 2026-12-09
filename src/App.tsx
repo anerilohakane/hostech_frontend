@@ -169,7 +169,13 @@ const AppRoutes: React.FC = () => {
         />
         <Route
           path="/admin"
-          render={() => (user?.role === 'admin' ? <AdminTabs key={user.userId} /> : <Redirect to="/login" />)}
+          render={() =>
+            user?.role === 'admin' || user?.role === 'staff' ? (
+              <AdminTabs key={user.userId} />
+            ) : (
+              <Redirect to="/login" />
+            )
+          }
         />
         <Route
           path="/resident"
