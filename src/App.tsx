@@ -57,6 +57,7 @@ import ResidentProfilePage from './pages/resident/ResidentProfile';
 
 import VendorDashboard from './pages/vendor/VendorDashboard';
 import RegisterPG from './pages/auth/RegisterPG';
+import Onboarding from './pages/Onboarding';
 import Home from './pages/public/Home';
 import About from './pages/public/About';
 import Pricing from './pages/public/Pricing';
@@ -155,6 +156,7 @@ const AppRoutes: React.FC = () => {
     <IonReactRouter>
       <IonRouterOutlet>
         <Route exact path="/" component={Home} />
+        <Route exact path="/onboarding" component={Onboarding} />
         <Route exact path="/about" component={About} />
         <Route exact path="/pricing" component={Pricing} />
         <Route exact path="/contact" component={Contact} />

@@ -272,7 +272,7 @@ const RegisterPG: React.FC = () => {
             min-height: 100vh;
             flex-direction: column;
             align-items: center;
-            padding: 30px 14px 40px;
+            padding: calc(18px + var(--ion-safe-area-top, env(safe-area-inset-top, 0px))) 14px calc(40px + var(--ion-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
             background: linear-gradient(180deg, #326d75 0%, #25565d 240px, #f7f5f0 240px, #f7f5f0 100%);
             font-family: var(--ion-font-family);
           }

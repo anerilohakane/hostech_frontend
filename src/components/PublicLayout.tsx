@@ -78,6 +78,21 @@ export const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
               >
                 <IonIcon icon={mobileOpen ? closeOutline : menuOutline} />
               </button>
+              <Link
+                to={dashboardPath || '/login'}
+                className="ht-mobile-login-skip"
+                style={{
+                  textDecoration: 'none',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  color: '#25565d',
+                  background: '#e5f0ed',
+                  padding: '7px 11px',
+                  borderRadius: '9px',
+                }}
+              >
+                {dashboardPath ? 'App' : 'Skip → Login'}
+              </Link>
             </div>
 
             <div className={`ht-mobile-drawer ${mobileOpen ? 'open' : ''}`}>
