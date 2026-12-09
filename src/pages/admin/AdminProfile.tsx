@@ -1152,6 +1152,7 @@ const AdminProfilePage: React.FC = () => {
               {(availablePlans.length > 0
                 ? availablePlans
                 : [
+                    { planId: 'test', name: 'Test Plan (₹1)', priceMonthly: 1, priceYearly: 1, maxRooms: 5, maxProperties: 1 },
                     { planId: 'starter', name: 'Starter Plan', priceMonthly: 999, priceYearly: 9999, maxRooms: 15, maxProperties: 1 },
                     { planId: 'growth', name: 'Growth Plan', priceMonthly: 1999, priceYearly: 19999, maxRooms: 50, maxProperties: 3 },
                     { planId: 'pro', name: 'Pro Enterprise', priceMonthly: 3499, priceYearly: 34999, maxRooms: 200, maxProperties: 10 },

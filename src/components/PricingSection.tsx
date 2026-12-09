@@ -21,7 +21,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({ compactHeading =
       .then((apiPlans: any[]) => {
         if (!mounted || !Array.isArray(apiPlans) || apiPlans.length === 0) return;
         const normalized: PublicPlan[] = apiPlans
-          .filter((p) => p && p.isActive !== false)
+          .filter((p) => p && p.isActive !== false && p.planId !== 'test')
           .sort((a, b) => Number(a.priceMonthly || 0) - Number(b.priceMonthly || 0))
           .map((p) => ({
             planId: p.planId,

@@ -32,6 +32,7 @@ import { loadRazorpayCheckoutScript } from '../../utils/razorpay';
 import { useHistory } from 'react-router-dom';
 
 const PLAN_PRICING: Record<string, { name: string; monthly: number; yearly: number }> = {
+  test: { name: 'Test Plan (₹1)', monthly: 1, yearly: 1 },
   starter: { name: 'Starter Plan', monthly: 999, yearly: 9999 },
   growth: { name: 'Growth Plan', monthly: 1999, yearly: 19999 },
   pro: { name: 'Pro Enterprise', monthly: 3499, yearly: 34999 },
@@ -46,6 +47,7 @@ const RegisterPG: React.FC = () => {
   const [showSuccessAlert, setShowSuccessAlert] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState('');
   const [paidPaymentId, setPaidPaymentId] = useState('');
+  const [welcomeEmailSent, setWelcomeEmailSent] = useState(true);
   const paymentLockRef = useRef(false);
   const history = useHistory();
 
@@ -207,13 +209,14 @@ const RegisterPG: React.FC = () => {
           setLoadingMessage('Verifying payment & launching your PG workspace...');
           setLoading(true);
           try {
-            await authService.verifySubscriptionPayment({
+            const verifyRes: any = await authService.verifySubscriptionPayment({
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
             });
             setRegisteredEmail(formData.email.trim());
             setPaidPaymentId(response.razorpay_payment_id);
+            setWelcomeEmailSent(verifyRes?.emailSent !== false);
             setShowSuccessAlert(true);
           } catch (verifyErr: any) {
             setToastColor('danger');
@@ -902,6 +905,34 @@ const RegisterPG: React.FC = () => {
 
                 {/* Plan Options */}
                 <div
+                  className={`plan-box ${formData.planId === 'test' ? 'selected' : ''}`}
+                  onClick={() => handleChange('planId', 'test')}
+                >
+                  <div className="plan-box-header">
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <strong>Test Plan (₹1)</strong>
+                        <span style={{ fontSize: '9px', fontWeight: 800, background: '#f59e0b', color: '#fff', padding: '1px 6px', borderRadius: '4px' }}>
+                          TESTING
+                        </span>
+                      </div>
+                      <span className="price">
+                        {formData.billingCycle === 'monthly' ? '₹1 / mo' : '₹1 / yr'}
+                      </span>
+                      <span className="billed-text">
+                        {formData.billingCycle === 'monthly' ? 'Live Razorpay ₹1 test plan' : 'Annual ₹1 test plan'}
+                      </span>
+                    </div>
+                    {formData.planId === 'test' && (
+                      <IonIcon icon={checkmarkCircleOutline} style={{ color: '#326d75', fontSize: '20px' }} />
+                    )}
+                  </div>
+                  <p style={{ fontSize: '11px', color: '#6d7b78', margin: '6px 0 0' }}>
+                    For testing PG onboarding &amp; live Razorpay payment flow (up to 5 rooms, 1 PG).
+                  </p>
+                </div>
+
+                <div
                   className={`plan-box ${formData.planId === 'starter' ? 'selected' : ''}`}
                   onClick={() => handleChange('planId', 'starter')}
                 >
@@ -1054,7 +1085,11 @@ const RegisterPG: React.FC = () => {
           isOpen={showSuccessAlert}
           header="Payment & Registration Successful! 🎉"
           subHeader="Your PG Workspace is Active"
-          message={`Payment confirmed${paidPaymentId ? ` (${paidPaymentId})` : ''}! Your PG account has been activated and login credentials have been sent to ${registeredEmail}. Please check your inbox and log in.`}
+          message={
+            welcomeEmailSent
+              ? `Payment confirmed${paidPaymentId ? ` (${paidPaymentId})` : ''}! Your PG account is active and login credentials have been sent to ${registeredEmail}. Please check your inbox (and Spam/Promotions folder) and log in.`
+              : `Payment confirmed${paidPaymentId ? ` (${paidPaymentId})` : ''} and your PG workspace is active for ${registeredEmail}, but welcome email delivery could not complete automatically. Please use "Forgot Password" on the Login page with ${registeredEmail} to set your password and log in.`
+          }
           buttons={[
             {
               text: 'Go to Login',
