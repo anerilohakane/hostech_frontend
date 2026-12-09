@@ -20,6 +20,7 @@ import {
 } from 'ionicons/icons';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services';
+import { API_BASE_URL } from '../services/api';
 import { useHistory } from 'react-router-dom';
 
 const Login: React.FC = () => {
@@ -82,8 +83,10 @@ const Login: React.FC = () => {
     }
 
     setLoading(true);
+    console.info('[Login] Attempting login', { email: cleanEmail, apiBaseUrl: API_BASE_URL });
     try {
       const res = await authService.login(cleanEmail, cleanPassword);
+      console.info('[Login] Success', { role: res.user?.role, orgId: res.user?.organizationId || null });
       login(res.token, res.user);
       if (res.user.role === 'vendor') {
         history.replace('/vendor');
@@ -93,6 +96,7 @@ const Login: React.FC = () => {
         history.replace('/resident/dashboard');
       }
     } catch (err: any) {
+      const status = err?.response?.status;
       const serverMsg = err?.response?.data?.error;
       const fallbackMsg =
         err?.code === 'ECONNABORTED'
@@ -100,7 +104,14 @@ const Login: React.FC = () => {
           : err?.message === 'Network Error'
           ? 'Unable to reach HostTech server. Please check your internet connection.'
           : err?.message || 'Unable to sign in right now.';
-      setToastMessage(serverMsg || fallbackMsg);
+      console.error('[Login] Failed', {
+        email: cleanEmail,
+        apiBaseUrl: API_BASE_URL,
+        status: status || 'NO_RESPONSE',
+        code: err?.code || null,
+        error: serverMsg || fallbackMsg,
+      });
+      setToastMessage(`${serverMsg || fallbackMsg}${status ? ` (HTTP ${status})` : ''}`);
     } finally {
       setLoading(false);
     }

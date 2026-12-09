@@ -9,6 +9,7 @@ import {
   wifiOutline, restaurantOutline, flashOutline, eyeOutline,
 } from 'ionicons/icons';
 import { rentService, paymentService, authService } from '../../services';
+import { BACKEND_ORIGIN } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useHistory } from 'react-router-dom';
 import './ResidentDashboard.css';
@@ -118,10 +119,10 @@ const ResidentDashboard: React.FC = () => {
                     Rent: ₹{currentRent.rentAmount?.toLocaleString('en-IN')} + Electricity: ₹{currentRent.electricityAmount?.toLocaleString('en-IN')}
                   </span>
                   {currentRent.electricityBillUrl && (() => {
-                    const token = localStorage.getItem('token');
+                    const token = localStorage.getItem('pg_auth_token') || localStorage.getItem('token');
                     const rawUrl = currentRent.electricityBillUrl.startsWith('http')
                       ? currentRent.electricityBillUrl
-                      : `http://localhost:5000${currentRent.electricityBillUrl}`;
+                      : `${BACKEND_ORIGIN}${currentRent.electricityBillUrl}`;
                     const finalUrl = token && !rawUrl.includes('token=')
                       ? `${rawUrl}${rawUrl.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`
                       : rawUrl;

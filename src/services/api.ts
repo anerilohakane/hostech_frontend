@@ -7,12 +7,19 @@ import { Capacitor } from '@capacitor/core';
 const getBaseUrl = () => {
   const isNative = Capacitor.isNativePlatform();
   if (isNative) {
-    return import.meta.env.VITE_API_PROD_URL || 'https://pgappbackend.vercel.app/api';
+    return import.meta.env.VITE_API_PROD_URL || 'https://hosttechbackend.vercel.app/api';
   }
   return import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 };
 
-const API_BASE_URL = getBaseUrl();
+export const API_BASE_URL = getBaseUrl();
+export const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
+
+console.info('[HostTech API] Initialized', {
+  baseURL: API_BASE_URL,
+  platform: Capacitor.getPlatform(),
+  isNative: Capacitor.isNativePlatform(),
+});
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -28,6 +35,7 @@ apiClient.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    console.info('[API Request]', (config.method || 'GET').toUpperCase(), `${API_BASE_URL}${config.url || ''}`);
     return config;
   },
   (error) => Promise.reject(error)
@@ -36,7 +44,16 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    const status = error?.response?.status;
+    const serverError = error?.response?.data?.error;
+    console.error('[API Error]', {
+      url: `${API_BASE_URL}${error?.config?.url || ''}`,
+      status: status || 'NO_RESPONSE',
+      code: error?.code || null,
+      message: serverError || error?.message || 'Unknown network error',
+    });
+
+    if (status === 401) {
       // Clear token if invalid or expired
       localStorage.removeItem('pg_auth_token');
       localStorage.removeItem('pg_user_data');
@@ -46,4 +63,3 @@ apiClient.interceptors.response.use(
 );
 
 export default apiClient;
-

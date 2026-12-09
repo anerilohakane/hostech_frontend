@@ -15,7 +15,7 @@ export const SITE_CONFIG = {
   companyName: 'HostTech Solutions',
   tagline: 'Smart PG & Hostel Management SaaS Platform',
   supportEmail: 'hosttech.am.solutions1904@gmail.com',
-  backendBaseUrl: 'https://pgappbackend.vercel.app',
+  backendBaseUrl: 'https://hosttechbackend.vercel.app',
   /**
    * Populate legalEntityName, registeredAddress, and supportPhone once finalized
    * for Razorpay KYC submission so all Contact & Legal pages update automatically.

@@ -1,4 +1,4 @@
-import apiClient from './api';
+import apiClient, { API_BASE_URL } from './api';
 
 export const authService = {
   login: async (email: string, password: string) => {
@@ -150,8 +150,8 @@ export const documentService = {
     return res.data.document;
   },
   getFileUrl: (id: string) => {
-    const token = localStorage.getItem('token');
-    const baseUrl = `${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/documents/${id}/file`;
+    const token = localStorage.getItem('pg_auth_token') || localStorage.getItem('token');
+    const baseUrl = `${API_BASE_URL}/documents/${id}/file`;
     return token ? `${baseUrl}?token=${encodeURIComponent(token)}` : baseUrl;
   },
 };
