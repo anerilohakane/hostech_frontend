@@ -57,6 +57,13 @@ import ResidentProfilePage from './pages/resident/ResidentProfile';
 
 import VendorDashboard from './pages/vendor/VendorDashboard';
 import RegisterPG from './pages/auth/RegisterPG';
+import Home from './pages/public/Home';
+import About from './pages/public/About';
+import Pricing from './pages/public/Pricing';
+import Contact from './pages/public/Contact';
+import Terms from './pages/public/Terms';
+import Privacy from './pages/public/Privacy';
+import RefundPolicy from './pages/public/RefundPolicy';
 
 setupIonicReact();
 
@@ -147,6 +154,13 @@ const AppRoutes: React.FC = () => {
   return (
     <IonReactRouter>
       <IonRouterOutlet>
+        <Route exact path="/" component={Home} />
+        <Route exact path="/about" component={About} />
+        <Route exact path="/pricing" component={Pricing} />
+        <Route exact path="/contact" component={Contact} />
+        <Route exact path="/terms" component={Terms} />
+        <Route exact path="/privacy" component={Privacy} />
+        <Route exact path="/refund-policy" component={RefundPolicy} />
         <Route exact path="/login" component={Login} />
         <Route exact path="/register-pg" component={RegisterPG} />
         <Route
@@ -160,15 +174,6 @@ const AppRoutes: React.FC = () => {
         <Route
           path="/resident"
           render={() => (user?.role === 'resident' ? <ResidentTabs key={user.userId} /> : <Redirect to="/login" />)}
-        />
-        <Route
-          exact
-          path="/"
-          render={() => {
-            if (!user) return <Redirect to="/login" />;
-            if (user.role === 'vendor') return <Redirect to="/vendor" />;
-            return user.role === 'admin' ? <Redirect to="/admin/dashboard" /> : <Redirect to="/resident/dashboard" />;
-          }}
         />
       </IonRouterOutlet>
     </IonReactRouter>
