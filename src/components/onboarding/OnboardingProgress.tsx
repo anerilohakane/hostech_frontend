@@ -36,8 +36,8 @@ export const OnboardingProgress: React.FC<OnboardingProgressProps> = ({
               className="ht-ob-dot-pill"
               initial={false}
               animate={{
-                width: isActive ? 26 : 8,
-                backgroundColor: isActive ? '#174F52' : '#CBD6D4',
+                width: isActive ? 8 : 7,
+                backgroundColor: isActive ? '#0D4142' : '#CFDAD7',
               }}
               transition={
                 prefersReduced

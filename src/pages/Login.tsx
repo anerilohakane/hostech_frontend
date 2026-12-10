@@ -17,17 +17,13 @@ import {
   arrowForwardOutline,
   shieldCheckmarkOutline,
   businessOutline,
-  personOutline,
 } from 'ionicons/icons';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services';
 import { API_BASE_URL } from '../services/api';
 import { useHistory } from 'react-router-dom';
 
-type AccountMode = 'owner' | 'resident';
-
 const Login: React.FC = () => {
-  const [accountMode, setAccountMode] = useState<AccountMode>('owner');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -453,44 +449,6 @@ const Login: React.FC = () => {
             box-shadow: 0 -6px 24px rgba(46,58,57,.07);
           }
           .auth-card-heading h2 { color: #303b3c !important; }
-          .auth-role-tabs {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-            padding: 5px;
-            margin: 0 0 16px;
-            border-radius: 14px;
-            background: #f1f4f1;
-            border: 1px solid #e3eae5;
-          }
-          .auth-role-tab {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 7px;
-            height: 40px;
-            border: 0;
-            border-radius: 10px;
-            background: transparent;
-            color: #5c706f;
-            font-family: 'Manrope', var(--ion-font-family);
-            font-size: 12.5px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: background .18s ease, color .18s ease, box-shadow .18s ease;
-          }
-          .auth-role-tab.active {
-            background: #174f52;
-            color: #ffffff;
-            box-shadow: 0 4px 12px rgba(23,79,82,.22);
-          }
-          .auth-role-tab.active ion-icon {
-            color: #f1c879;
-          }
-          .auth-role-tab:focus-visible {
-            outline: 2px solid #174f52;
-            outline-offset: 2px;
-          }
           .auth-card form { flex: 0 0 auto; }
           .auth-safe-note { margin-top: auto; padding-top: 22px; }
 
@@ -499,8 +457,6 @@ const Login: React.FC = () => {
             .auth-hero { height: 190px; min-height: 190px; padding: calc(14px + var(--ion-safe-area-top, env(safe-area-inset-top, 0px))) 18px 30px; }
             .auth-wordmark { margin-bottom: 16px; }
             .auth-card { margin-top: -6px; padding: 15px 15px calc(14px + var(--ion-safe-area-bottom, env(safe-area-inset-bottom, 0px))); }
-            .auth-role-tabs { margin-bottom: 12px; }
-            .auth-role-tab { height: 36px; font-size: 12px; }
             .auth-safe-note { padding-top: 12px; }
           }
 
@@ -553,35 +509,12 @@ const Login: React.FC = () => {
           <section className="auth-card" aria-labelledby="auth-title">
             <div className="auth-card-heading">
               <div>
-                <p>{accountMode === 'owner' ? 'PG Owner & Property Portal' : 'Resident Stay Portal'}</p>
-                <h2 id="auth-title">{accountMode === 'owner' ? 'Owner Login' : 'Resident Login'}</h2>
+                <p>Resident &amp; property portal</p>
+                <h2 id="auth-title">Welcome back</h2>
               </div>
               <span className="auth-shield" aria-hidden="true">
                 <IonIcon icon={shieldCheckmarkOutline} />
               </span>
-            </div>
-
-            <div className="auth-role-tabs" role="tablist" aria-label="Choose account type">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={accountMode === 'owner'}
-                className={`auth-role-tab ${accountMode === 'owner' ? 'active' : ''}`}
-                onClick={() => setAccountMode('owner')}
-              >
-                <IonIcon icon={businessOutline} />
-                <span>PG Owner</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={accountMode === 'resident'}
-                className={`auth-role-tab ${accountMode === 'resident' ? 'active' : ''}`}
-                onClick={() => setAccountMode('resident')}
-              >
-                <IonIcon icon={personOutline} />
-                <span>Resident</span>
-              </button>
             </div>
 
             <form onSubmit={handleLogin} autoComplete="on">
@@ -630,7 +563,7 @@ const Login: React.FC = () => {
               </div>
 
               <IonButton expand="block" type="submit" disabled={loading} className="auth-submit">
-                <span>{accountMode === 'owner' ? 'Owner Login' : 'Resident Login'}</span>
+                <span>Continue</span>
                 <IonIcon icon={arrowForwardOutline} slot="end" />
               </IonButton>
             </form>
@@ -640,55 +573,32 @@ const Login: React.FC = () => {
               <span>Your account is protected</span>
             </div>
 
-            {accountMode === 'owner' ? (
-              <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid #edf0ed' }}>
-                <div style={{ textAlign: 'center', marginBottom: '10px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 600, color: '#7c8e8a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    New PG / Hostel Owner?
-                  </span>
-                </div>
-                <IonButton
-                  expand="block"
-                  fill="outline"
-                  routerLink="/register-pg"
-                  style={{
-                    '--border-color': '#326d75',
-                    '--border-width': '1.5px',
-                    '--color': '#326d75',
-                    '--border-radius': '12px',
-                    height: '46px',
-                    fontSize: '13px',
-                    fontWeight: 800,
-                    letterSpacing: '0.02em',
-                  }}
-                >
-                  <IonIcon icon={businessOutline} slot="start" style={{ fontSize: '16px', marginRight: '6px' }} />
-                  <span>New PG Owner Registration</span>
-                  <IonIcon icon={arrowForwardOutline} slot="end" style={{ fontSize: '15px' }} />
-                </IonButton>
+            <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid #edf0ed' }}>
+              <div style={{ textAlign: 'center', marginBottom: '10px' }}>
+                <span style={{ fontSize: '11px', fontWeight: 600, color: '#7c8e8a', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Are you a PG / Hostel Owner?
+                </span>
               </div>
-            ) : (
-              <div style={{ marginTop: '16px', paddingTop: '14px', borderTop: '1px solid #edf0ed', textAlign: 'center' }}>
-                <p style={{ margin: '0 0 8px', fontSize: '12px', color: '#778383', lineHeight: 1.45 }}>
-                  Resident login credentials are created by your PG Owner during onboarding.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => history.push('/onboarding')}
-                  style={{
-                    background: 'transparent',
-                    border: 0,
-                    color: '#174f52',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    textDecoration: 'underline',
-                  }}
-                >
-                  Explore HostTech App Tour
-                </button>
-              </div>
-            )}
+              <IonButton
+                expand="block"
+                fill="outline"
+                routerLink="/register-pg"
+                style={{
+                  '--border-color': '#326d75',
+                  '--border-width': '1.5px',
+                  '--color': '#326d75',
+                  '--border-radius': '12px',
+                  height: '46px',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                  letterSpacing: '0.02em',
+                }}
+              >
+                <IonIcon icon={businessOutline} slot="start" style={{ fontSize: '16px', marginRight: '6px' }} />
+                <span>Register your PG</span>
+                <IonIcon icon={arrowForwardOutline} slot="end" style={{ fontSize: '15px' }} />
+              </IonButton>
+            </div>
           </section>
         </main>
 

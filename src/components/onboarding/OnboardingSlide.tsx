@@ -1,109 +1,94 @@
 import React from 'react';
-import { motion, PanInfo, useReducedMotion } from 'framer-motion';
-import { OnboardingSlideData } from '../../data/onboardingData';
+import { IonIcon } from '@ionic/react';
+import {
+  bedOutline,
+  cardOutline,
+  constructOutline,
+  flashOutline,
+  peopleOutline,
+  receiptOutline,
+  shieldCheckmarkOutline,
+  star,
+  trendingUpOutline,
+} from 'ionicons/icons';
+import { motion, useReducedMotion } from 'framer-motion';
+import { OnboardingMiniHighlight, OnboardingSlideData } from '../../data/onboardingData';
 import { OnboardingIllustration } from './OnboardingIllustration';
 
 interface OnboardingSlideProps {
   slide: OnboardingSlideData;
-  direction: number;
-  onSwipeNext: () => void;
-  onSwipePrev: () => void;
 }
 
-const SLIDE_TRANSITION = {
-  duration: 0.26,
-  ease: [0.22, 1, 0.36, 1] as const,
+const HIGHLIGHT_ICONS: Record<OnboardingMiniHighlight['icon'], string> = {
+  shield: shieldCheckmarkOutline,
+  flash: flashOutline,
+  trending: trendingUpOutline,
+  bed: bedOutline,
+  people: peopleOutline,
+  card: cardOutline,
+  receipt: receiptOutline,
+  construct: constructOutline,
 };
 
-const SWIPE_OFFSET_THRESHOLD = 55;
-const SWIPE_VELOCITY_THRESHOLD = 380;
-
-const slideVariants = {
-  enter: (direction: number) => ({
-    x: direction >= 0 ? 48 : -48,
-    opacity: 0,
-  }),
-  center: {
-    x: 0,
-    opacity: 1,
-  },
-  exit: (direction: number) => ({
-    x: direction >= 0 ? -48 : 48,
-    opacity: 0,
-  }),
-};
-
-export const OnboardingSlide: React.FC<OnboardingSlideProps> = ({
-  slide,
-  direction,
-  onSwipeNext,
-  onSwipePrev,
-}) => {
+export const OnboardingSlide: React.FC<OnboardingSlideProps> = ({ slide }) => {
   const prefersReduced = useReducedMotion();
 
-  const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    if (info.offset.x < -SWIPE_OFFSET_THRESHOLD || info.velocity.x < -SWIPE_VELOCITY_THRESHOLD) {
-      onSwipeNext();
-    } else if (info.offset.x > SWIPE_OFFSET_THRESHOLD || info.velocity.x > SWIPE_VELOCITY_THRESHOLD) {
-      onSwipePrev();
-    }
-  };
-
   return (
-    <motion.div
-      className="ht-ob-slide-frame"
-      custom={direction}
-      variants={prefersReduced ? undefined : slideVariants}
-      initial={prefersReduced ? { opacity: 1 } : 'enter'}
-      animate={prefersReduced ? { opacity: 1 } : 'center'}
-      exit={prefersReduced ? { opacity: 1 } : 'exit'}
-      transition={prefersReduced ? { duration: 0.01 } : SLIDE_TRANSITION}
-      drag="x"
-      dragConstraints={{ left: 0, right: 0 }}
-      dragElastic={0.2}
-      onDragEnd={handleDragEnd}
-    >
+    <>
       <OnboardingIllustration kind={slide.id} />
 
       <div className="ht-ob-content">
         <motion.span
           className="ht-ob-eyebrow"
-          initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+          initial={prefersReduced ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={prefersReduced ? { duration: 0 } : { duration: 0.36, delay: 0.04 }}
+          transition={prefersReduced ? { duration: 0 } : { duration: 0.34, delay: 0.04 }}
         >
-          {slide.eyebrow}
+          <IonIcon icon={star} aria-hidden="true" />
+          <span>{slide.eyebrow}</span>
         </motion.span>
 
         <motion.h1
           className="ht-ob-title"
-          initial={prefersReduced ? false : { opacity: 0, y: 14 }}
+          initial={prefersReduced ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={prefersReduced ? { duration: 0 } : { duration: 0.42, delay: 0.09 }}
+          transition={prefersReduced ? { duration: 0 } : { duration: 0.4, delay: 0.09 }}
         >
-          {slide.title}
+          {slide.titlePrefix}
+          <span className="ht-ob-title-accent">{slide.titleAccent}</span>
         </motion.h1>
-
-        {slide.subtitle && (
-          <motion.p
-            className="ht-ob-subtitle"
-            initial={prefersReduced ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={prefersReduced ? { duration: 0 } : { duration: 0.42, delay: 0.14 }}
-          >
-            {slide.subtitle}
-          </motion.p>
-        )}
 
         <motion.p
           className="ht-ob-desc"
-          initial={prefersReduced ? false : { opacity: 0, y: 12 }}
+          initial={prefersReduced ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={prefersReduced ? { duration: 0 } : { duration: 0.44, delay: 0.18 }}
+          transition={prefersReduced ? { duration: 0 } : { duration: 0.4, delay: 0.14 }}
         >
-          {slide.description}
+          {slide.subtitle}
         </motion.p>
+
+        <motion.div
+          className="ht-ob-highlights-row"
+          initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={prefersReduced ? { duration: 0 } : { duration: 0.4, delay: 0.18 }}
+        >
+          {slide.highlights.map((item, idx) => (
+            <React.Fragment key={item.line1 + item.line2}>
+              {idx > 0 && <span className="ht-ob-highlight-divider" aria-hidden="true" />}
+              <div className="ht-ob-highlight-item">
+                <span className="ht-ob-highlight-icon" aria-hidden="true">
+                  <IonIcon icon={HIGHLIGHT_ICONS[item.icon]} />
+                </span>
+                <div className="ht-ob-highlight-text">
+                  <div>{item.line1}</div>
+                  <div>{item.line2}</div>
+                </div>
+              </div>
+            </React.Fragment>
+          ))}
+        </motion.div>
       </div>
-    </motion.div>
+    </>
   );
 };

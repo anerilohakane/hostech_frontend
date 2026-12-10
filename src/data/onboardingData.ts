@@ -5,13 +5,21 @@ export type OnboardingVisualKind =
   | 'payments'
   | 'operations';
 
+export interface OnboardingMiniHighlight {
+  icon: 'shield' | 'flash' | 'trending' | 'bed' | 'people' | 'card' | 'receipt' | 'construct';
+  line1: string;
+  line2: string;
+}
+
 export interface OnboardingSlideData {
   id: OnboardingVisualKind;
   stepNumber: number;
   eyebrow: string;
+  titlePrefix: string;
+  titleAccent: string;
   title: string;
-  subtitle?: string;
-  description: string;
+  subtitle: string;
+  highlights: [OnboardingMiniHighlight, OnboardingMiniHighlight, OnboardingMiniHighlight];
   ctaLabel: string;
   isFinal?: boolean;
 }
@@ -20,47 +28,76 @@ export const ONBOARDING_SLIDES: OnboardingSlideData[] = [
   {
     id: 'welcome',
     stepNumber: 1,
-    eyebrow: 'PG & Hostel SaaS Platform',
+    eyebrow: 'PG & Hostel Management Platform',
+    titlePrefix: 'Welcome to ',
+    titleAccent: 'HostTech',
     title: 'Welcome to HostTech',
-    subtitle: 'Your PG. Your Space. Simplified.',
-    description:
-      'One smart platform to manage PG properties, residents, payments and everyday operations.',
+    subtitle: 'Your PG, Hostel & Tenant Management Partner',
+    highlights: [
+      { icon: 'shield', line1: 'Secure', line2: '& Reliable' },
+      { icon: 'flash', line1: 'Easy', line2: 'Management' },
+      { icon: 'trending', line1: 'Grow Your', line2: 'Business' },
+    ],
     ctaLabel: 'Continue →',
   },
   {
     id: 'properties',
     stepNumber: 2,
-    eyebrow: 'Properties & Rooms',
+    eyebrow: 'Multi-Property & Room Console',
+    titlePrefix: 'Your Properties, ',
+    titleAccent: 'One Place',
     title: 'Your Properties, One Place',
-    description:
-      'Manage multiple PG properties, rooms, room capacity, occupancy and room configurations effortlessly.',
+    subtitle: 'Manage PG rooms, bed capacity, and live occupancy effortlessly',
+    highlights: [
+      { icon: 'bed', line1: 'Room', line2: 'Capacity' },
+      { icon: 'flash', line1: 'Instant', line2: 'Availability' },
+      { icon: 'trending', line1: 'Live', line2: 'Occupancy' },
+    ],
     ctaLabel: 'Continue →',
   },
   {
     id: 'residents',
     stepNumber: 3,
-    eyebrow: 'Residents & KYC',
+    eyebrow: 'Digital Resident Directory',
+    titlePrefix: 'Every Resident, ',
+    titleAccent: 'Organized',
     title: 'Every Resident, Organized',
-    description:
-      'Manage resident onboarding, tenant profiles, KYC records, check-in, check-out and resident information.',
+    subtitle: 'Handle tenant onboarding, KYC records, and check-ins seamlessly',
+    highlights: [
+      { icon: 'people', line1: 'Tenant', line2: 'Profiles' },
+      { icon: 'shield', line1: 'Digital', line2: 'KYC Vault' },
+      { icon: 'flash', line1: 'Fast', line2: 'Check-In' },
+    ],
     ctaLabel: 'Continue →',
   },
   {
     id: 'payments',
     stepNumber: 4,
-    eyebrow: 'Rent & Receipts',
+    eyebrow: 'Automated Rent & Deposits',
+    titlePrefix: 'Stay on Top of ',
+    titleAccent: 'Every Payment',
     title: 'Stay on Top of Every Payment',
-    description:
-      'Track rent, deposits, payment history, receipts and recurring rental records with ease.',
+    subtitle: 'Track rent cycles, deposits, direct UPI payments, and receipts',
+    highlights: [
+      { icon: 'card', line1: 'Direct', line2: 'UPI Rent' },
+      { icon: 'shield', line1: 'Security', line2: 'Deposits' },
+      { icon: 'receipt', line1: 'Instant', line2: 'Receipts' },
+    ],
     ctaLabel: 'Continue →',
   },
   {
     id: 'operations',
     stepNumber: 5,
-    eyebrow: 'Operations & Reports',
+    eyebrow: 'Operations & Analytics',
+    titlePrefix: 'Everything Under ',
+    titleAccent: 'Control',
     title: 'Everything Under Control',
-    description:
-      'Manage maintenance requests, generate reports and handle your PG operations from anywhere.',
+    subtitle: 'Resolve maintenance tickets and export PG reports from anywhere',
+    highlights: [
+      { icon: 'construct', line1: 'Ticket', line2: 'Tracking' },
+      { icon: 'trending', line1: 'Excel', line2: 'Reports' },
+      { icon: 'shield', line1: 'Always', line2: 'Synced' },
+    ],
     ctaLabel: 'Get Started →',
     isFinal: true,
   },

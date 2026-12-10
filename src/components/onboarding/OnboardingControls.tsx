@@ -39,9 +39,9 @@ export const OnboardingControls: React.FC<OnboardingControlsProps> = ({
           isFinal && !prefersReduced
             ? {
                 boxShadow: [
-                  '0 12px 26px rgba(23, 79, 82, 0.28), 0 0 0 2px rgba(241, 200, 121, 0.6)',
-                  '0 14px 32px rgba(23, 79, 82, 0.36), 0 0 0 3px rgba(241, 200, 121, 0.95)',
-                  '0 12px 26px rgba(23, 79, 82, 0.28), 0 0 0 2px rgba(241, 200, 121, 0.6)',
+                  '0 8px 20px rgba(16, 71, 71, 0.22), 0 0 0 2px rgba(233, 154, 53, 0.65)',
+                  '0 10px 24px rgba(16, 71, 71, 0.28), 0 0 0 3px rgba(233, 154, 53, 0.95)',
+                  '0 8px 20px rgba(16, 71, 71, 0.22), 0 0 0 2px rgba(233, 154, 53, 0.65)',
                 ],
               }
             : undefined

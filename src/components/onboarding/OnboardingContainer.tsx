@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
+import { IonIcon } from '@ionic/react';
+import { personOutline } from 'ionicons/icons';
+import { AnimatePresence, MotionConfig, PanInfo, motion, useReducedMotion } from 'framer-motion';
 import { ONBOARDING_SLIDES } from '../../data/onboardingData';
 import { OnboardingSlide } from './OnboardingSlide';
 import { OnboardingControls } from './OnboardingControls';
@@ -9,6 +11,29 @@ import '../../styles/onboarding.css';
 interface OnboardingContainerProps {
   onComplete: () => void;
 }
+
+const SLIDE_TRANSITION = {
+  duration: 0.48,
+  ease: [0.22, 1, 0.36, 1] as const,
+};
+
+const SWIPE_OFFSET_THRESHOLD = 55;
+const SWIPE_VELOCITY_THRESHOLD = 380;
+
+const slideVariants = {
+  enter: (direction: number) => ({
+    x: direction >= 0 ? 48 : -48,
+    opacity: 0,
+  }),
+  center: {
+    x: 0,
+    opacity: 1,
+  },
+  exit: (direction: number) => ({
+    x: direction >= 0 ? -48 : 48,
+    opacity: 0,
+  }),
+};
 
 export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComplete }) => {
   const [[currentIndex, direction], setSlideState] = useState<[number, number]>([0, 1]);
@@ -52,6 +77,17 @@ export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComp
     });
   }, []);
 
+  const handleDragEnd = useCallback(
+    (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+      if (info.offset.x < -SWIPE_OFFSET_THRESHOLD || info.velocity.x < -SWIPE_VELOCITY_THRESHOLD) {
+        handleSwipeNext();
+      } else if (info.offset.x > SWIPE_OFFSET_THRESHOLD || info.velocity.x > SWIPE_VELOCITY_THRESHOLD) {
+        handleSwipePrev();
+      }
+    },
+    [handleSwipeNext, handleSwipePrev]
+  );
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'ArrowRight') {
@@ -72,7 +108,10 @@ export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComp
         aria-label="HostTech Onboarding"
       >
         <div className="ht-ob-safe-top-cap" aria-hidden="true" />
-        <div className="ht-ob-ambient-bg" aria-hidden="true" />
+        <div className="ht-ob-ambient-bg" aria-hidden="true">
+          <div className="ht-ob-wave-tr" />
+          <div className="ht-ob-wave-bl" />
+        </div>
 
         <div className="ht-ob-shell">
           <header className="ht-ob-topbar">
@@ -83,11 +122,19 @@ export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComp
               transition={prefersReduced ? { duration: 0 } : { duration: 0.4 }}
             >
               <span className="ht-ob-brand-mark" aria-hidden="true">
-                H
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 3L3.5 10H6.5V20H9.8V14.2H14.2V20H17.5V10H20.5L12 3Z" fill="#FFFFFF" />
+                  <path d="M9.6 10.6H11.5V19H9.6V10.6Z" fill="#F28C28" />
+                  <path d="M12.5 10.6H14.4V19H12.5V10.6Z" fill="#F28C28" />
+                  <path d="M9.6 13.5H14.4V15.3H9.6V13.5Z" fill="#F28C28" />
+                </svg>
               </span>
-              <span className="ht-ob-brand-text">
-                Host<span>Tech</span>
-              </span>
+              <div className="ht-ob-brand-stack">
+                <span className="ht-ob-brand-text">
+                  Host<span>Tech</span>
+                </span>
+                <span className="ht-ob-brand-tagline">Manage • Stay • Grow</span>
+              </div>
             </motion.div>
 
             {!isLastSlide ? (
@@ -96,9 +143,10 @@ export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComp
                 className="ht-ob-skip-btn"
                 onClick={onComplete}
                 whileTap={prefersReduced ? undefined : { scale: 0.96 }}
-                aria-label="Skip onboarding and go to login"
+                aria-label="Skip onboarding and sign in"
               >
-                <span>Skip</span>
+                <IonIcon icon={personOutline} aria-hidden="true" />
+                <span>Sign In</span>
                 <span aria-hidden="true">→</span>
               </motion.button>
             ) : (
@@ -107,14 +155,23 @@ export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComp
           </header>
 
           <main className="ht-ob-stage">
-            <AnimatePresence mode="wait" initial={false} custom={direction}>
-              <OnboardingSlide
+            <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+              <motion.div
                 key={activeSlide.id}
-                slide={activeSlide}
-                direction={direction}
-                onSwipeNext={handleSwipeNext}
-                onSwipePrev={handleSwipePrev}
-              />
+                className="ht-ob-slide-frame"
+                custom={direction}
+                variants={prefersReduced ? undefined : slideVariants}
+                initial={prefersReduced ? { opacity: 1 } : 'enter'}
+                animate={prefersReduced ? { opacity: 1 } : 'center'}
+                exit={prefersReduced ? { opacity: 1 } : 'exit'}
+                transition={prefersReduced ? { duration: 0.01 } : SLIDE_TRANSITION}
+                drag="x"
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.2}
+                onDragEnd={handleDragEnd}
+              >
+                <OnboardingSlide slide={activeSlide} />
+              </motion.div>
             </AnimatePresence>
           </main>
 
