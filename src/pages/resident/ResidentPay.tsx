@@ -33,6 +33,7 @@ import {
 } from 'ionicons/icons';
 import { rentService, paymentService, settingsService } from '../../services';
 import { useHistory, useLocation } from 'react-router-dom';
+import { pickCurrentRentRecord } from '../../utils/dateUtils';
 
 interface PaymentPlanOption {
   planType: 'monthly' | 'quarterly' | 'yearly';
@@ -108,9 +109,8 @@ const ResidentPay: React.FC = () => {
         if (rentIdFromUrl && records.some((r: any) => r._id === rentIdFromUrl)) {
           targetId = rentIdFromUrl;
         } else if (records.length > 0) {
-          const unpaid = records.find((r: any) => r.status !== 'Paid');
-          const target = unpaid || records[0];
-          targetId = target._id;
+          const target = pickCurrentRentRecord(records);
+          if (target) targetId = target._id;
         }
 
         if (targetId) {

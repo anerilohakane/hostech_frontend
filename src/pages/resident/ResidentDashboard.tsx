@@ -12,6 +12,7 @@ import { rentService, paymentService, authService } from '../../services';
 import { BACKEND_ORIGIN } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useHistory } from 'react-router-dom';
+import { getCalendarDaysRemaining, pickCurrentRentRecord } from '../../utils/dateUtils';
 import './ResidentDashboard.css';
 
 const ResidentDashboard: React.FC = () => {
@@ -28,7 +29,7 @@ const ResidentDashboard: React.FC = () => {
         authService.getMe(), rentService.getRentRecords(), paymentService.getReceipts(),
       ]);
       setProfile(meRes.residentProfile);
-      if (rentRes?.length) setCurrentRent(rentRes.find((rent: any) => rent.status !== 'Paid') || rentRes[0]);
+      if (rentRes?.length) setCurrentRent(pickCurrentRentRecord(rentRes));
       if (receiptsRes?.length) setRecentReceipt(receiptsRes[0]);
     } catch (error) {
       console.error(error);
@@ -52,8 +53,7 @@ const ResidentDashboard: React.FC = () => {
   // Next due date: if tenant is covered by paidUntilDate beyond currentRent, use paidUntilDate; otherwise currentRent.dueDate
   const effectiveDueDate = currentRent?.dueDate ? new Date(currentRent.dueDate) : paidUntilDate ? new Date(paidUntilDate) : null;
   const reminderStartDate = currentRent?.reminderStartDate ? new Date(currentRent.reminderStartDate) : null;
-  const today = new Date();
-  const remainingDays = effectiveDueDate ? Math.ceil((effectiveDueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)) : null;
+  const remainingDays = getCalendarDaysRemaining(effectiveDueDate);
 
   return (
     <IonPage className="resident-dashboard">
