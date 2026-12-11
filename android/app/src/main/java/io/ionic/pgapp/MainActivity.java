@@ -1,6 +1,7 @@
 package io.ionic.pgapp;
 
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
@@ -15,83 +16,126 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
-    private int safeTopCss = 0;
-    private int safeBottomCss = 0;
-    private int safeLeftCss = 0;
-    private int safeRightCss = 0;
+    private static final int STATUS_BAR_COLOR = Color.parseColor("#326D75");
+    private int lastCssTopFallback = 0;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setCustomStatusBar();
-        setupSafeAreaBridge();
+        configureNativeStatusBar();
+        setupNonOverlayDecorInsets();
+
+        View decorView = getWindow().getDecorView();
+        decorView.post(() -> {
+            configureNativeStatusBar();
+            ViewCompat.requestApplyInsets(decorView);
+        });
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        setCustomStatusBar();
-        injectSafeAreaCssVars();
+        configureNativeStatusBar();
+        View decorView = getWindow().getDecorView();
+        ViewCompat.requestApplyInsets(decorView);
+        applySafeAreaCssVars(lastCssTopFallback);
     }
 
-    private void setCustomStatusBar() {
-        Window window = getWindow();
-        int tealColor = Color.parseColor("#326D75");
-
-        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.setStatusBarColor(tealColor);
-
-        // Ensure status bar icons (clock, battery, wifi) are white/light for contrast against teal
-        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
-        if (controller != null) {
-            controller.setAppearanceLightStatusBars(false);
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            configureNativeStatusBar();
+            ViewCompat.requestApplyInsets(getWindow().getDecorView());
         }
     }
 
-    private void setupSafeAreaBridge() {
-        if (getBridge() == null) return;
-        WebView webView = getBridge().getWebView();
-        if (webView == null) return;
+    @SuppressWarnings("deprecation")
+    private void configureNativeStatusBar() {
+        Window window = getWindow();
+        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
 
-        ViewCompat.setOnApplyWindowInsetsListener(webView, (View v, WindowInsetsCompat windowInsets) -> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.setStatusBarColor(STATUS_BAR_COLOR);
+        }
+        window.getDecorView().setBackgroundColor(STATUS_BAR_COLOR);
+
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+        if (controller != null) {
+            controller.show(WindowInsetsCompat.Type.statusBars());
+            // false = white/light status bar icons/text on #326D75 teal background
+            controller.setAppearanceLightStatusBars(false);
+            controller.setAppearanceLightNavigationBars(false);
+        }
+    }
+
+    private void setupNonOverlayDecorInsets() {
+        View decorView = getWindow().getDecorView();
+        decorView.setBackgroundColor(STATUS_BAR_COLOR);
+
+        ViewCompat.setOnApplyWindowInsetsListener(decorView, (View v, WindowInsetsCompat windowInsets) -> {
             Insets bars = windowInsets.getInsets(
                 WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
             );
+            Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+            boolean keyboardVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime());
+            int bottomPadding = keyboardVisible ? Math.max(bars.bottom, ime.bottom) : bars.bottom;
+
+            v.setBackgroundColor(STATUS_BAR_COLOR);
+            v.setPadding(bars.left, bars.top, bars.right, bottomPadding);
+
+            // Re-assert light/white icons over #326D75
+            WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), v);
+            if (controller != null) {
+                controller.show(WindowInsetsCompat.Type.statusBars());
+                controller.setAppearanceLightStatusBars(false);
+                controller.setAppearanceLightNavigationBars(false);
+            }
+
             float density = getResources().getDisplayMetrics().density;
             if (density <= 0f) density = 1f;
+            int unpaddedTop = Math.max(0, bars.top - v.getPaddingTop());
+            lastCssTopFallback = unpaddedTop > 0 ? Math.round(unpaddedTop / density) : 0;
+            applySafeAreaCssVars(lastCssTopFallback);
 
-            safeTopCss = Math.round(bars.top / density);
-            safeBottomCss = Math.round(bars.bottom / density);
-            safeLeftCss = Math.round(bars.left / density);
-            safeRightCss = Math.round(bars.right / density);
-
-            injectSafeAreaCssVars();
-            return windowInsets;
+            return new WindowInsetsCompat.Builder(windowInsets)
+                .setInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout(),
+                    Insets.NONE
+                )
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+                .setVisible(WindowInsetsCompat.Type.ime(), false)
+                .build();
         });
 
-        getBridge().addWebViewListener(new WebViewListener() {
-            @Override
-            public void onPageLoaded(WebView view) {
-                injectSafeAreaCssVars();
-            }
-        });
+        if (getBridge() != null) {
+            getBridge().addWebViewListener(new WebViewListener() {
+                @Override
+                public void onPageLoaded(WebView view) {
+                    ViewCompat.requestApplyInsets(getWindow().getDecorView());
+                    applySafeAreaCssVars(lastCssTopFallback);
+                }
+            });
+        }
 
-        ViewCompat.requestApplyInsets(webView);
+        ViewCompat.requestApplyInsets(decorView);
     }
 
-    private void injectSafeAreaCssVars() {
+    private void applySafeAreaCssVars(int topDpFallback) {
         if (getBridge() == null) return;
         WebView webView = getBridge().getWebView();
         if (webView == null) return;
 
         final String js = String.format(
             java.util.Locale.US,
-            "(function(){var s=document.documentElement&&document.documentElement.style;if(s){s.setProperty('--ion-safe-area-top','%dpx');s.setProperty('--ion-safe-area-bottom','%dpx');s.setProperty('--ion-safe-area-left','%dpx');s.setProperty('--ion-safe-area-right','%dpx');}})();",
-            safeTopCss,
-            safeBottomCss,
-            safeLeftCss,
-            safeRightCss
+            "(function(){var s=document.documentElement&&document.documentElement.style;if(s){" +
+            "s.setProperty('--ion-safe-area-top','%dpx');" +
+            "s.setProperty('--ion-safe-area-bottom','0px');" +
+            "s.setProperty('--ion-safe-area-left','0px');" +
+            "s.setProperty('--ion-safe-area-right','0px');" +
+            "}})();",
+            topDpFallback
         );
 
         webView.post(() -> webView.evaluateJavascript(js, null));

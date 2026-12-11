@@ -117,16 +117,16 @@ export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComp
           <header className="ht-ob-topbar">
             <motion.div
               className="ht-ob-brand"
-              initial={prefersReduced ? false : { opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={prefersReduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
               transition={prefersReduced ? { duration: 0 } : { duration: 0.4 }}
             >
               <span className="ht-ob-brand-mark" aria-hidden="true">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
                   <path d="M12 3L3.5 10H6.5V20H9.8V14.2H14.2V20H17.5V10H20.5L12 3Z" fill="#FFFFFF" />
-                  <path d="M9.6 10.6H11.5V19H9.6V10.6Z" fill="#F28C28" />
-                  <path d="M12.5 10.6H14.4V19H12.5V10.6Z" fill="#F28C28" />
-                  <path d="M9.6 13.5H14.4V15.3H9.6V13.5Z" fill="#F28C28" />
+                  <path d="M9.6 10.6H11.5V19H9.6V10.6Z" fill="#F2C982" />
+                  <path d="M12.5 10.6H14.4V19H12.5V10.6Z" fill="#F2C982" />
+                  <path d="M9.6 13.5H14.4V15.3H9.6V13.5Z" fill="#F2C982" />
                 </svg>
               </span>
               <div className="ht-ob-brand-stack">

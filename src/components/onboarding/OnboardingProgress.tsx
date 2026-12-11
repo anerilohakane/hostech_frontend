@@ -37,7 +37,7 @@ export const OnboardingProgress: React.FC<OnboardingProgressProps> = ({
               initial={false}
               animate={{
                 width: isActive ? 8 : 7,
-                backgroundColor: isActive ? '#0D4142' : '#CFDAD7',
+                backgroundColor: isActive ? '#326D75' : '#CFDAD7',
               }}
               transition={
                 prefersReduced

@@ -74,12 +74,12 @@ const CardFooterBar: React.FC<{ text: string; actionLabel?: string }> = ({
 }) => (
   <div className="ht-ui-card-footer">
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', color: '#E8F3F1', fontWeight: 600 }}>
-      <IonIcon icon={shieldCheckmark} style={{ fontSize: '15px', color: '#22C55E', flexShrink: 0 }} />
+      <IonIcon icon={shieldCheckmark} style={{ fontSize: '15px', color: '#4B8E73', flexShrink: 0 }} />
       <span>{text}</span>
     </span>
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
       <span style={{ width: '1px', height: '14px', background: 'rgba(255,255,255,0.2)' }} />
-      <span style={{ color: '#F59E0B', fontWeight: 800 }}>{actionLabel}</span>
+      <span style={{ color: '#F2C982', fontWeight: 800 }}>{actionLabel}</span>
     </span>
   </div>
 );
@@ -112,27 +112,27 @@ const WelcomeDashboardVisual: React.FC<{ prefersReduced: boolean }> = ({ prefers
               letterSpacing: '0.03em',
             }}
           >
-            <IonIcon icon={people} style={{ fontSize: '13px', color: '#137A6B' }} />
+            <IonIcon icon={people} style={{ fontSize: '13px', color: '#326D75' }} />
             <span>TOTAL OCCUPANCY</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
-            <span style={{ fontSize: '25px', fontWeight: 800, color: '#0D3839', lineHeight: 1 }}>
+            <span style={{ fontSize: '25px', fontWeight: 800, color: '#303B3C', lineHeight: 1 }}>
               82%
             </span>
-            <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#16A34A' }}>↑ 2%</span>
-            <span style={{ fontSize: '10.5px', fontWeight: 500, color: '#6E807F' }}>vs last month</span>
+            <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#4B8E73' }}>↑ 2%</span>
+            <span style={{ fontSize: '10.5px', fontWeight: 500, color: '#7D918A' }}>vs last month</span>
           </div>
         </div>
 
         <div style={{ position: 'relative', width: '50px', height: '50px', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
           <svg width="50" height="50" viewBox="0 0 50 50">
-            <circle cx="25" cy="25" r="20" fill="#F2F8F6" stroke="#DCEBE8" strokeWidth="5" />
+            <circle cx="25" cy="25" r="20" fill="#EAF1EE" stroke="#DCE7E3" strokeWidth="5" />
             <motion.circle
               cx="25"
               cy="25"
               r="20"
               fill="none"
-              stroke="#0E8F7B"
+              stroke="#326D75"
               strokeWidth="5"
               strokeLinecap="round"
               strokeDasharray="125.66"
@@ -144,28 +144,28 @@ const WelcomeDashboardVisual: React.FC<{ prefersReduced: boolean }> = ({ prefers
           </svg>
           <IonIcon
             icon={home}
-            style={{ position: 'absolute', fontSize: '18px', color: '#0D4142' }}
+            style={{ position: 'absolute', fontSize: '18px', color: '#25565D' }}
           />
         </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
         <div className="ht-ui-stat-subcard">
-          <IonIcon icon={bed} style={{ fontSize: '17px', color: '#137A6B', flexShrink: 0 }} />
+          <IonIcon icon={bed} style={{ fontSize: '17px', color: '#326D75', flexShrink: 0 }} />
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '10px', color: '#6E807F', fontWeight: 600 }}>Total Rooms</div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#0D3839' }}>
-              248 <span style={{ fontSize: '11px', fontWeight: 600, color: '#6E807F' }}>/ 300</span>
+            <div style={{ fontSize: '10px', color: '#7D918A', fontWeight: 600 }}>Total Rooms</div>
+            <div style={{ fontSize: '14px', fontWeight: 800, color: '#303B3C' }}>
+              248 <span style={{ fontSize: '11px', fontWeight: 600, color: '#7D918A' }}>/ 300</span>
             </div>
           </div>
         </div>
 
         <div className="ht-ui-stat-subcard">
-          <IonIcon icon={people} style={{ fontSize: '17px', color: '#137A6B', flexShrink: 0 }} />
+          <IonIcon icon={people} style={{ fontSize: '17px', color: '#326D75', flexShrink: 0 }} />
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '10px', color: '#6E807F', fontWeight: 600 }}>Active Tenants</div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#0D3839' }}>
-              72 <span style={{ fontSize: '11px', fontWeight: 600, color: '#6E807F' }}>/ 248</span>
+            <div style={{ fontSize: '10px', color: '#7D918A', fontWeight: 600 }}>Active Tenants</div>
+            <div style={{ fontSize: '14px', fontWeight: 800, color: '#303B3C' }}>
+              72 <span style={{ fontSize: '11px', fontWeight: 600, color: '#7D918A' }}>/ 248</span>
             </div>
           </div>
         </div>
@@ -196,24 +196,24 @@ const PropertiesVisual: React.FC<{ prefersReduced: boolean }> = ({ prefersReduce
             initial={prefersReduced ? false : { opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.38, delay: idx * 0.12, ease: EASE_OUT }}
-            style={{ background: '#F8FBFA', border: '1px solid #E4EEEC', borderRadius: '12px', padding: '7px 9px' }}
+            style={{ background: '#F7F8F6', border: '1px solid #E5EBE7', borderRadius: '12px', padding: '7px 9px' }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '9px', marginBottom: '5px' }}>
               <img src={room.img} alt="" className="ht-ui-thumb" style={{ width: '34px', height: '34px' }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div className="ht-ui-row">
-                  <span style={{ fontSize: '12px', fontWeight: 800, color: '#0D3839' }}>{room.title}</span>
-                  <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#0E8F7B' }}>{room.occ}%</span>
+                  <span style={{ fontSize: '12px', fontWeight: 800, color: '#303B3C' }}>{room.title}</span>
+                  <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#326D75' }}>{room.occ}%</span>
                 </div>
-                <div style={{ fontSize: '10px', color: '#6E807F', fontWeight: 600 }}>{room.detail}</div>
+                <div style={{ fontSize: '10px', color: '#7D918A', fontWeight: 600 }}>{room.detail}</div>
               </div>
             </div>
-            <div style={{ height: '4px', background: '#DCEBE8', borderRadius: '999px', overflow: 'hidden' }}>
+            <div style={{ height: '4px', background: '#DCE7E3', borderRadius: '999px', overflow: 'hidden' }}>
               <motion.div
                 initial={prefersReduced ? { width: `${room.occ}%` } : { width: '0%' }}
                 animate={{ width: `${room.occ}%` }}
                 transition={{ duration: 0.65, delay: 0.16 + idx * 0.12, ease: EASE_OUT }}
-                style={{ height: '100%', background: '#0E8F7B', borderRadius: '999px' }}
+                style={{ height: '100%', background: '#326D75', borderRadius: '999px' }}
               />
             </div>
           </motion.div>
@@ -246,8 +246,8 @@ const ResidentsVisual: React.FC<{ prefersReduced: boolean }> = ({ prefersReduced
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.38, delay: idx * 0.12, ease: EASE_OUT }}
             style={{
-              background: '#F8FBFA',
-              border: '1px solid #E4EEEC',
+              background: '#F7F8F6',
+              border: '1px solid #E5EBE7',
               borderRadius: '12px',
               padding: '7px 9px',
               display: 'flex',
@@ -259,8 +259,8 @@ const ResidentsVisual: React.FC<{ prefersReduced: boolean }> = ({ prefersReduced
             <div style={{ display: 'flex', alignItems: 'center', gap: '9px', minWidth: 0 }}>
               <img src={res.photo} alt="" className="ht-ui-thumb" style={{ width: '34px', height: '34px' }} />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '12px', fontWeight: 800, color: '#0D3839' }}>{res.name}</div>
-                <div style={{ fontSize: '10px', color: '#6E807F', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#303B3C' }}>{res.name}</div>
+                <div style={{ fontSize: '10px', color: '#7D918A', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {res.meta}
                 </div>
               </div>
@@ -321,8 +321,8 @@ const PaymentsVisual: React.FC<{ prefersReduced: boolean }> = ({ prefersReduced 
       <div className="ht-ui-panel">
         <div className="ht-ui-row" style={{ marginBottom: '8px' }}>
           <div>
-            <div style={{ fontSize: '10px', fontWeight: 700, color: '#526A69' }}>RENT COLLECTED (CYCLE)</div>
-            <div style={{ fontSize: '23px', fontWeight: 800, color: '#0D3839', lineHeight: 1.15 }}>
+            <div style={{ fontSize: '10px', fontWeight: 700, color: '#526662' }}>RENT COLLECTED (CYCLE)</div>
+            <div style={{ fontSize: '23px', fontWeight: 800, color: '#303B3C', lineHeight: 1.15 }}>
               ₹{displayedAmount.toLocaleString('en-IN')}
             </div>
           </div>
@@ -334,14 +334,14 @@ const PaymentsVisual: React.FC<{ prefersReduced: boolean }> = ({ prefersReduced 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
           <div className="ht-ui-stat-subcard">
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '10px', color: '#6E807F', fontWeight: 600 }}>Receipt #HT-2041</div>
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#0D3839' }}>PDF Ready</div>
+              <div style={{ fontSize: '10px', color: '#7D918A', fontWeight: 600 }}>Receipt #HT-2041</div>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#303B3C' }}>PDF Ready</div>
             </div>
           </div>
           <div className="ht-ui-stat-subcard">
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '10px', color: '#6E807F', fontWeight: 600 }}>Rent Cycles</div>
-              <div style={{ fontSize: '12px', fontWeight: 800, color: '#0E8F7B' }}>1m / 6m / 12m</div>
+              <div style={{ fontSize: '10px', color: '#7D918A', fontWeight: 600 }}>Rent Cycles</div>
+              <div style={{ fontSize: '12px', fontWeight: 800, color: '#326D75' }}>1m / 6m / 12m</div>
             </div>
           </div>
         </div>
@@ -368,8 +368,8 @@ const OperationsVisual: React.FC<{ prefersReduced: boolean }> = ({ prefersReduce
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.36, ease: EASE_OUT }}
           style={{
-            background: '#F8FBFA',
-            border: '1px solid #E4EEEC',
+            background: '#F7F8F6',
+            border: '1px solid #E5EBE7',
             borderRadius: '12px',
             padding: '7px 9px',
             display: 'flex',
@@ -378,8 +378,8 @@ const OperationsVisual: React.FC<{ prefersReduced: boolean }> = ({ prefersReduce
           }}
         >
           <div>
-            <div style={{ fontSize: '12px', fontWeight: 800, color: '#0D3839' }}>AC Servicing • Room 302</div>
-            <div style={{ fontSize: '10px', color: '#6E807F', fontWeight: 600 }}>Maintenance Ticket #48</div>
+            <div style={{ fontSize: '12px', fontWeight: 800, color: '#303B3C' }}>AC Servicing • Room 302</div>
+            <div style={{ fontSize: '10px', color: '#7D918A', fontWeight: 600 }}>Maintenance Ticket #48</div>
           </div>
           <span className="ht-ui-badge-ok">✓ Resolved</span>
         </motion.div>
@@ -389,8 +389,8 @@ const OperationsVisual: React.FC<{ prefersReduced: boolean }> = ({ prefersReduce
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.36, delay: 0.12, ease: EASE_OUT }}
           style={{
-            background: '#F8FBFA',
-            border: '1px solid #E4EEEC',
+            background: '#F7F8F6',
+            border: '1px solid #E5EBE7',
             borderRadius: '12px',
             padding: '7px 9px',
             display: 'flex',
@@ -399,8 +399,8 @@ const OperationsVisual: React.FC<{ prefersReduced: boolean }> = ({ prefersReduce
           }}
         >
           <div>
-            <div style={{ fontSize: '12px', fontWeight: 800, color: '#0D3839' }}>Monthly Rent Ledger</div>
-            <div style={{ fontSize: '10px', color: '#6E807F', fontWeight: 600 }}>Excel (.xlsx) &amp; Alerts Synced</div>
+            <div style={{ fontSize: '12px', fontWeight: 800, color: '#303B3C' }}>Monthly Rent Ledger</div>
+            <div style={{ fontSize: '10px', color: '#7D918A', fontWeight: 600 }}>Excel (.xlsx) &amp; Alerts Synced</div>
           </div>
           <span className="ht-ui-badge-orange">Export</span>
         </motion.div>

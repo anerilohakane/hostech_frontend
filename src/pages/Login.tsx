@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   IonPage,
   IonContent,
@@ -8,6 +9,7 @@ import {
   IonLoading,
   IonToast,
   IonModal,
+  useIonViewWillEnter,
 } from '@ionic/react';
 import {
   lockClosedOutline,
@@ -22,8 +24,18 @@ import { useAuth } from '../context/AuthContext';
 import { authService } from '../services';
 import { API_BASE_URL } from '../services/api';
 import { useHistory } from 'react-router-dom';
+import { applyHostTechStatusBar } from '../utils/statusBar';
 
 const Login: React.FC = () => {
+  const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+
+  useEffect(() => {
+    void applyHostTechStatusBar();
+  }, []);
+
+  useIonViewWillEnter(() => {
+    void applyHostTechStatusBar();
+  });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -102,8 +114,8 @@ const Login: React.FC = () => {
         err?.code === 'ECONNABORTED'
           ? 'Connection timed out while contacting HostTech server. Please try again.'
           : err?.message === 'Network Error'
-          ? 'Unable to reach HostTech server. Please check your internet connection.'
-          : err?.message || 'Unable to sign in right now.';
+            ? 'Unable to reach HostTech server. Please check your internet connection.'
+            : err?.message || 'Unable to sign in right now.';
       console.error('[Login] Failed', {
         email: cleanEmail,
         apiBaseUrl: API_BASE_URL,
@@ -123,6 +135,12 @@ const Login: React.FC = () => {
         <style>{`
           .auth-content { 
             --background: linear-gradient(180deg, #326d75 0%, #326d75 320px, #f7f5f0 320px, #f7f5f0 100%) !important; 
+          }
+          .auth-safe-top-cap {
+            width: 100%;
+            flex: 0 0 auto;
+            height: var(--ion-safe-area-top, env(safe-area-inset-top, 0px));
+            background: #326d75;
           }
           .auth-layout {
             box-sizing: border-box;
@@ -414,15 +432,16 @@ const Login: React.FC = () => {
             margin: 0 auto;
             padding: 0 0 var(--ion-safe-area-bottom, env(safe-area-inset-bottom, 0px));
             overflow-x: hidden;
+            background: #f7f5f0;
           }
           .auth-hero {
             display: flex;
-            height: clamp(194px, 31dvh, 260px);
-            min-height: 194px;
+            height: auto;
+            min-height: 196px;
             flex: 0 0 auto;
             flex-direction: column;
-            justify-content: flex-end;
-            padding: calc(18px + var(--ion-safe-area-top, env(safe-area-inset-top, 0px))) 22px 38px;
+            justify-content: space-between;
+            padding: 18px 22px 34px;
             border-radius: 0;
           }
           .auth-hero::before {
@@ -435,7 +454,7 @@ const Login: React.FC = () => {
             box-shadow: none;
           }
           .auth-hero::after { right: 22px; bottom: 21px; width: 38px; height: 3px; }
-          .auth-wordmark { margin-bottom: 23px; }
+          .auth-wordmark { margin-bottom: 20px; }
           .auth-card {
             display: flex;
             width: 100%;
@@ -454,13 +473,16 @@ const Login: React.FC = () => {
 
           @media (max-height: 680px) {
             .auth-layout { padding-top: 0; }
-            .auth-hero { height: 190px; min-height: 190px; padding: calc(14px + var(--ion-safe-area-top, env(safe-area-inset-top, 0px))) 18px 30px; }
-            .auth-wordmark { margin-bottom: 16px; }
+            .auth-hero { height: auto; min-height: 168px; padding: 14px 18px 26px; }
+            .auth-wordmark { margin-bottom: 14px; }
             .auth-card { margin-top: -6px; padding: 15px 15px calc(14px + var(--ion-safe-area-bottom, env(safe-area-inset-bottom, 0px))); }
             .auth-safe-note { padding-top: 12px; }
           }
 
           @media (min-width: 900px) {
+            .auth-safe-top-cap {
+              display: none;
+            }
             .auth-layout {
               display: grid;
               grid-template-columns: minmax(0, 1.05fr) minmax(360px, .85fr);
@@ -496,7 +518,8 @@ const Login: React.FC = () => {
           }
         `}</style>
 
-        <main className="auth-layout">
+        <main className="auth-layout" data-native-android={isNativeAndroid ? 'true' : 'false'}>
+          <div className="auth-safe-top-cap" aria-hidden="true" />
           <section className="auth-hero" aria-label="HostTech welcome">
             <div className="auth-wordmark">Host<span>Tech</span></div>
             <div>

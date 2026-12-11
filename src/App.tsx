@@ -1,5 +1,5 @@
-import React from 'react';
-import { Redirect, Route } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Redirect, Route, useLocation } from 'react-router-dom';
 import {
   IonApp,
   IonIcon,
@@ -65,8 +65,39 @@ import Contact from './pages/public/Contact';
 import Terms from './pages/public/Terms';
 import Privacy from './pages/public/Privacy';
 import RefundPolicy from './pages/public/RefundPolicy';
+import { applyHostTechStatusBar } from './utils/statusBar';
 
 setupIonicReact();
+
+const GlobalStatusBarSync: React.FC = () => {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    void applyHostTechStatusBar();
+  }, [pathname]);
+
+  useEffect(() => {
+    void applyHostTechStatusBar();
+
+    const handleResume = () => {
+      if (document.visibilityState !== 'hidden') {
+        void applyHostTechStatusBar();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+    window.addEventListener('pageshow', handleResume);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleResume);
+      window.removeEventListener('pageshow', handleResume);
+    };
+  }, []);
+
+  return null;
+};
 
 const AdminTabs: React.FC = () => (
   <IonTabs>
@@ -154,6 +185,7 @@ const AppRoutes: React.FC = () => {
 
   return (
     <IonReactRouter>
+      <GlobalStatusBarSync />
       <IonRouterOutlet>
         <Route exact path="/" component={Home} />
         <Route exact path="/onboarding" component={Onboarding} />
