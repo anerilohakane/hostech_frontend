@@ -333,6 +333,202 @@
   font-size: 11px;
 }
 
+.ht-ui-footer-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 7px;
+  color: #f2c982;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.16s ease, transform 0.14s ease;
+}
+
+.ht-ui-footer-btn:hover {
+  background: rgba(242, 201, 130, 0.14);
+}
+
+.ht-ui-footer-btn:active {
+  transform: scale(0.96);
+}
+
+.ht-ui-footer-btn:focus-visible {
+  outline: 2px solid #f2c982;
+  outline-offset: 1px;
+}
+
+/* Interactive View Details Modal Sheet */
+.ht-ob-detail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(16, 40, 44, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px 14px calc(16px + var(--ion-safe-area-bottom, env(safe-area-inset-bottom, 0px)));
+  box-sizing: border-box;
+}
+
+.ht-ob-detail-sheet {
+  width: 100%;
+  max-width: 440px;
+  background: #f7f5f0;
+  color: #303b3c;
+  border-radius: 22px;
+  border: 1px solid #e2ddd4;
+  box-shadow: 0 22px 46px rgba(18, 44, 48, 0.28);
+  padding: 18px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ht-ob-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ht-ob-detail-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #25565d;
+  color: #f2c982;
+  font-size: 10.5px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.ht-ob-detail-head h2 {
+  margin: 0;
+  font-family: 'Manrope', sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #303b3c;
+}
+
+.ht-ob-detail-close {
+  appearance: none;
+  border: 1px solid #dfe5e2;
+  background: #ffffff;
+  color: #303b3c;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ht-ob-detail-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #5f6f6d;
+}
+
+.ht-ob-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ht-ob-detail-stat {
+  background: #ffffff;
+  border: 1px solid #e5ebe7;
+  border-radius: 12px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ht-ob-detail-stat span {
+  font-size: 10px;
+  font-weight: 700;
+  color: #7d918a;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.ht-ob-detail-stat strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #25565d;
+}
+
+.ht-ob-detail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ht-ob-detail-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.38;
+  color: #303b3c;
+  font-weight: 500;
+}
+
+.ht-ob-detail-list ion-icon {
+  color: #326d75;
+  font-size: 16px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.ht-ob-detail-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  padding-top: 4px;
+}
+
+.ht-ob-detail-secondary {
+  height: 42px;
+  border-radius: 12px;
+  border: 1.5px solid #326d75;
+  background: #ffffff;
+  color: #326d75;
+  font-family: 'Manrope', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ht-ob-detail-primary {
+  height: 42px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(145deg, #397b80 0%, #326d75 100%);
+  color: #ffffff;
+  font-family: 'Manrope', sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 14px rgba(50, 109, 117, 0.22);
+}
+
 .ht-ui-thumb {
   width: 38px;
   height: 38px;

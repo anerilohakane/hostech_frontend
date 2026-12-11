@@ -17,6 +17,7 @@ import { OnboardingIllustration } from './OnboardingIllustration';
 
 interface OnboardingSlideProps {
   slide: OnboardingSlideData;
+  onViewDetails?: () => void;
 }
 
 const HIGHLIGHT_ICONS: Record<OnboardingMiniHighlight['icon'], string> = {
@@ -30,12 +31,12 @@ const HIGHLIGHT_ICONS: Record<OnboardingMiniHighlight['icon'], string> = {
   construct: constructOutline,
 };
 
-export const OnboardingSlide: React.FC<OnboardingSlideProps> = ({ slide }) => {
+export const OnboardingSlide: React.FC<OnboardingSlideProps> = ({ slide, onViewDetails }) => {
   const prefersReduced = useReducedMotion();
 
   return (
     <>
-      <OnboardingIllustration kind={slide.id} />
+      <OnboardingIllustration kind={slide.id} onViewDetails={onViewDetails} />
 
       <div className="ht-ob-content">
         <motion.span

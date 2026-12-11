@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { IonIcon } from '@ionic/react';
-import { personOutline } from 'ionicons/icons';
+import { checkmarkCircle, closeOutline, personOutline, star } from 'ionicons/icons';
 import { AnimatePresence, MotionConfig, PanInfo, motion, useReducedMotion } from 'framer-motion';
-import { ONBOARDING_SLIDES } from '../../data/onboardingData';
+import { ONBOARDING_SLIDES, OnboardingSlideData } from '../../data/onboardingData';
 import { OnboardingSlide } from './OnboardingSlide';
 import { OnboardingControls } from './OnboardingControls';
 import '../../styles/onboarding.css';
@@ -37,12 +37,25 @@ const slideVariants = {
 
 export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComplete }) => {
   const [[currentIndex, direction], setSlideState] = useState<[number, number]>([0, 1]);
+  const [detailSlide, setDetailSlide] = useState<OnboardingSlideData | null>(null);
   const prefersReduced = useReducedMotion();
 
   const totalSlides = ONBOARDING_SLIDES.length;
   const activeSlide = ONBOARDING_SLIDES[currentIndex];
   const isLastSlide = currentIndex === totalSlides - 1;
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+
+  const handleOpenDetails = useCallback(() => {
+    if (isLastSlide) {
+      onComplete();
+      return;
+    }
+    setDetailSlide(activeSlide);
+  }, [activeSlide, isLastSlide, onComplete]);
+
+  const handleCloseDetails = useCallback(() => {
+    setDetailSlide(null);
+  }, []);
 
   const goToSlide = useCallback(
     (nextIndex: number) => {
@@ -90,6 +103,11 @@ export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComp
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && detailSlide) {
+        setDetailSlide(null);
+        return;
+      }
+      if (detailSlide) return;
       if (event.key === 'ArrowRight') {
         handleSwipeNext();
       } else if (event.key === 'ArrowLeft') {
@@ -98,7 +116,7 @@ export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComp
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleSwipeNext, handleSwipePrev]);
+  }, [detailSlide, handleSwipeNext, handleSwipePrev]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -170,7 +188,7 @@ export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComp
                 dragElastic={0.2}
                 onDragEnd={handleDragEnd}
               >
-                <OnboardingSlide slide={activeSlide} />
+                <OnboardingSlide slide={activeSlide} onViewDetails={handleOpenDetails} />
               </motion.div>
             </AnimatePresence>
           </main>
@@ -184,6 +202,92 @@ export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComp
             onContinue={handleContinue}
           />
         </div>
+
+        <AnimatePresence>
+          {detailSlide && (
+            <motion.div
+              className="ht-ob-detail-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="ht-ob-detail-title"
+              initial={prefersReduced ? { opacity: 1 } : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={prefersReduced ? { opacity: 0 } : { opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={handleCloseDetails}
+            >
+              <motion.div
+                className="ht-ob-detail-sheet"
+                initial={prefersReduced ? { opacity: 1 } : { opacity: 0, y: 24, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.98 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="ht-ob-detail-head">
+                  <div>
+                    <span className="ht-ob-detail-badge">
+                      <IonIcon icon={star} aria-hidden="true" />
+                      <span>{detailSlide.details.badge}</span>
+                    </span>
+                    <h2 id="ht-ob-detail-title">{detailSlide.details.heading}</h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="ht-ob-detail-close"
+                    onClick={handleCloseDetails}
+                    aria-label="Close details"
+                  >
+                    <IonIcon icon={closeOutline} aria-hidden="true" />
+                  </button>
+                </div>
+
+                <p className="ht-ob-detail-summary">{detailSlide.details.summary}</p>
+
+                <div className="ht-ob-detail-grid">
+                  {detailSlide.details.features.map((f) => (
+                    <div key={f.label} className="ht-ob-detail-stat">
+                      <span>{f.label}</span>
+                      <strong>{f.value}</strong>
+                    </div>
+                  ))}
+                </div>
+
+                <ul className="ht-ob-detail-list">
+                  {detailSlide.details.points.map((pt) => (
+                    <li key={pt}>
+                      <IonIcon icon={checkmarkCircle} aria-hidden="true" />
+                      <span>{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="ht-ob-detail-actions">
+                  <button
+                    type="button"
+                    className="ht-ob-detail-secondary"
+                    onClick={() => {
+                      handleCloseDetails();
+                      handleContinue();
+                    }}
+                  >
+                    {isLastSlide ? 'Get Started →' : 'Next Slide →'}
+                  </button>
+                  <button
+                    type="button"
+                    className="ht-ob-detail-primary"
+                    onClick={() => {
+                      handleCloseDetails();
+                      onComplete();
+                    }}
+                  >
+                    Sign In →
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </MotionConfig>
   );

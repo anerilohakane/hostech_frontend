@@ -209,7 +209,7 @@ export const paymentService = {
     const res = await apiClient.post(`/payments/${id}/verify`, { action: 'reject', rejectionReason });
     return res.data;
   },
-  recordCash: async (data: { residentId: string; rentRecordId: string; amount: number; remarks?: string; planType?: string }) => {
+  recordCash: async (data: { residentId: string; rentRecordId?: string; rentMonth?: string; amount: number; remarks?: string; planType?: string }) => {
     const res = await apiClient.post('/payments/cash', data);
     return res.data;
   },
