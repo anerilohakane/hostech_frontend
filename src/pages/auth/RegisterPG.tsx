@@ -29,9 +29,8 @@ import {
 } from 'ionicons/icons';
 import { authService } from '../../services';
 import {
-  HOSTTECH_RAZORPAY_DISPLAY_CONFIG,
-  loadRazorpayCheckoutScript,
-  normalizeRazorpayContact,
+  ensureRazorpayCheckoutReady,
+  openHostTechRazorpayCheckout,
 } from '../../utils/razorpay';
 import { GoogleMapLocationPicker } from '../../components/GoogleMapLocation';
 import {
@@ -221,8 +220,8 @@ const RegisterPG: React.FC = () => {
 
     let activeOrderId = '';
     try {
-      const sdkLoaded = await loadRazorpayCheckoutScript();
-      if (!sdkLoaded || !window.Razorpay) {
+      const sdkLoaded = await ensureRazorpayCheckoutReady();
+      if (!sdkLoaded) {
         throw new Error(
           'Unable to load Razorpay Checkout. Please check your internet connection and try again.'
         );
@@ -231,7 +230,7 @@ const RegisterPG: React.FC = () => {
       const orderRes = await authService.createSubscriptionOrder(formData);
       activeOrderId = orderRes.orderId;
 
-      const rzp = new window.Razorpay({
+      await openHostTechRazorpayCheckout({
         key: orderRes.keyId,
         amount: orderRes.amount,
         currency: orderRes.currency || 'INR',
@@ -241,41 +240,33 @@ const RegisterPG: React.FC = () => {
         prefill: {
           name: orderRes.prefill?.name || formData.ownerName,
           email: orderRes.prefill?.email || formData.email,
-          contact: normalizeRazorpayContact(orderRes.prefill?.contact || formData.phone),
+          contact: orderRes.prefill?.contact || formData.phone,
         },
-        config: HOSTTECH_RAZORPAY_DISPLAY_CONFIG,
         notes: {
           planId: formData.planId,
           billingCycle: formData.billingCycle,
           pgName: formData.pgName,
         },
-        theme: {
-          color: '#326d75',
+        themeColor: '#326d75',
+        onBeforeOpen: () => {
+          setLoading(false);
         },
-        modal: {
-          backdropclose: false,
-          escape: true,
-          ondismiss: () => {
-            paymentLockRef.current = false;
-            setLoading(false);
-            setToastColor('warning');
-            setToastMessage('Payment cancelled. Click Proceed to Pay whenever you are ready.');
-            if (activeOrderId) {
-              authService
-                .cancelSubscriptionOrder({
-                  razorpay_order_id: activeOrderId,
-                  code: 'CHECKOUT_DISMISSED',
-                  reason: 'User dismissed Razorpay Checkout during PG registration.',
-                })
-                .catch(() => {});
-            }
-          },
+        onDismiss: () => {
+          paymentLockRef.current = false;
+          setLoading(false);
+          setToastColor('warning');
+          setToastMessage('Payment cancelled. Click Proceed to Pay whenever you are ready.');
+          if (activeOrderId) {
+            authService
+              .cancelSubscriptionOrder({
+                razorpay_order_id: activeOrderId,
+                code: 'CHECKOUT_DISMISSED',
+                reason: 'User dismissed Razorpay Checkout during PG registration.',
+              })
+              .catch(() => {});
+          }
         },
-        handler: async (response: {
-          razorpay_payment_id: string;
-          razorpay_order_id: string;
-          razorpay_signature: string;
-        }) => {
+        onSuccess: async (response) => {
           setLoadingMessage('Verifying payment & launching your PG workspace...');
           setLoading(true);
           try {
@@ -300,31 +291,24 @@ const RegisterPG: React.FC = () => {
             paymentLockRef.current = false;
           }
         },
+        onFailure: (failResp) => {
+          const desc = failResp.description || 'Payment failed at Razorpay gateway.';
+          if (activeOrderId) {
+            authService
+              .cancelSubscriptionOrder({
+                razorpay_order_id: activeOrderId,
+                razorpay_payment_id: failResp.payment_id,
+                code: failResp.code || 'PAYMENT_FAILED',
+                reason: desc,
+              })
+              .catch(() => {});
+          }
+          setToastColor('danger');
+          setToastMessage(`Payment Failed: ${desc}`);
+          setLoading(false);
+          paymentLockRef.current = false;
+        },
       });
-
-      rzp.on('payment.failed', (failResp: any) => {
-        const desc =
-          failResp?.error?.description ||
-          failResp?.error?.reason ||
-          'Payment failed at Razorpay gateway.';
-        if (activeOrderId) {
-          authService
-            .cancelSubscriptionOrder({
-              razorpay_order_id: activeOrderId,
-              razorpay_payment_id: failResp?.error?.metadata?.payment_id,
-              code: failResp?.error?.code || 'PAYMENT_FAILED',
-              reason: desc,
-            })
-            .catch(() => {});
-        }
-        setToastColor('danger');
-        setToastMessage(`Payment Failed: ${desc}`);
-        setLoading(false);
-        paymentLockRef.current = false;
-      });
-
-      setLoading(false);
-      rzp.open();
     } catch (err: any) {
       setToastColor('danger');
       setToastMessage(err?.response?.data?.error || err?.message || 'Unable to start Razorpay checkout.');

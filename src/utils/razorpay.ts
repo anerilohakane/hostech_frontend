@@ -1,3 +1,24 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+export interface RazorpaySuccessPayload {
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
+}
+
+export interface RazorpayFailurePayload {
+  cancelled: boolean;
+  code: string;
+  description: string;
+  payment_id?: string;
+}
+
+interface RazorpayNativePlugin {
+  open(options: Record<string, unknown>): Promise<RazorpaySuccessPayload>;
+}
+
+const RazorpayNative = registerPlugin<RazorpayNativePlugin>('RazorpayNative');
+
 export interface RazorpayCheckoutOptions {
   key: string;
   amount: number;
@@ -124,4 +145,136 @@ export function loadRazorpayCheckoutScript(): Promise<boolean> {
   });
 
   return scriptLoadPromise;
+}
+
+function shouldUseNativeAndroidRazorpay(): boolean {
+  return (
+    Capacitor.isNativePlatform() &&
+    Capacitor.getPlatform() === 'android' &&
+    Capacitor.isPluginAvailable('RazorpayNative')
+  );
+}
+
+/**
+ * Ensures either the Native Android Razorpay SDK or Web checkout.js is ready
+ * before creating a backend Razorpay order.
+ */
+export async function ensureRazorpayCheckoutReady(): Promise<boolean> {
+  if (shouldUseNativeAndroidRazorpay()) {
+    return true;
+  }
+  return loadRazorpayCheckoutScript();
+}
+
+export interface HostTechCheckoutLaunchParams {
+  key: string;
+  amount: number;
+  currency?: string;
+  name?: string;
+  description: string;
+  order_id: string;
+  prefill?: {
+    name?: string;
+    email?: string;
+    contact?: string;
+  };
+  notes?: Record<string, string>;
+  themeColor?: string;
+  onBeforeOpen?: () => void;
+  onSuccess: (response: RazorpaySuccessPayload) => Promise<void> | void;
+  onDismiss: () => void;
+  onFailure: (failure: RazorpayFailurePayload) => void;
+}
+
+/**
+ * Opens Razorpay Checkout using the official Native Android SDK inside Capacitor APK
+ * (so PhonePe, Google Pay, Paytm, BHIM UPI Intent works natively) and falls back
+ * to Razorpay Web checkout.js on browsers.
+ */
+export async function openHostTechRazorpayCheckout(
+  params: HostTechCheckoutLaunchParams
+): Promise<void> {
+  const prefillContact = normalizeRazorpayContact(params.prefill?.contact);
+  const prefill = {
+    name: params.prefill?.name || '',
+    email: params.prefill?.email || '',
+    ...(prefillContact ? { contact: prefillContact } : {}),
+  };
+
+  if (shouldUseNativeAndroidRazorpay()) {
+    params.onBeforeOpen?.();
+    RazorpayNative.open({
+      key: params.key,
+      amount: params.amount,
+      currency: params.currency || 'INR',
+      name: params.name || 'HostTech PG',
+      description: params.description,
+      order_id: params.order_id,
+      prefill,
+      config: HOSTTECH_RAZORPAY_DISPLAY_CONFIG,
+      retry: { enabled: true, max_count: 4 },
+      ...(params.notes ? { notes: params.notes } : {}),
+      theme: { color: params.themeColor || '#326d75' },
+    })
+      .then((response) => params.onSuccess(response))
+      .catch((err: any) => {
+        const code = String(err?.code || err?.data?.code || 'PAYMENT_FAILED');
+        const cancelled = Boolean(err?.data?.cancelled) || code === 'PAYMENT_CANCELLED';
+        if (cancelled) {
+          params.onDismiss();
+          return;
+        }
+        params.onFailure({
+          cancelled: false,
+          code,
+          description:
+            err?.data?.description ||
+            err?.message ||
+            'Payment failed at Razorpay gateway.',
+          payment_id: err?.data?.payment_id,
+        });
+      });
+    return;
+  }
+
+  const sdkLoaded = await loadRazorpayCheckoutScript();
+  if (!sdkLoaded || !window.Razorpay) {
+    throw new Error(
+      'Unable to load Razorpay Checkout. Please check your internet connection and try again.'
+    );
+  }
+
+  const rzp = new window.Razorpay({
+    key: params.key,
+    amount: params.amount,
+    currency: params.currency || 'INR',
+    name: params.name || 'HostTech PG',
+    description: params.description,
+    order_id: params.order_id,
+    prefill,
+    config: HOSTTECH_RAZORPAY_DISPLAY_CONFIG,
+    ...(params.notes ? { notes: params.notes } : {}),
+    theme: { color: params.themeColor || '#326d75' },
+    modal: {
+      backdropclose: false,
+      escape: true,
+      ondismiss: params.onDismiss,
+    },
+    handler: params.onSuccess,
+  });
+
+  rzp.on('payment.failed', (failResp: any) => {
+    params.onFailure({
+      cancelled: false,
+      code: failResp?.error?.code || 'PAYMENT_FAILED',
+      description:
+        failResp?.error?.description ||
+        failResp?.error?.reason ||
+        'Payment failed at Razorpay gateway.',
+      payment_id: failResp?.error?.metadata?.payment_id,
+    });
+  });
+
+  params.onBeforeOpen?.();
+  rzp.open();
 }

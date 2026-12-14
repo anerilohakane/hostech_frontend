@@ -13,14 +13,19 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.PluginHandle;
 import com.getcapacitor.WebViewListener;
+import com.razorpay.ExternalWalletListener;
+import com.razorpay.PaymentData;
+import com.razorpay.PaymentResultWithDataListener;
 
-public class MainActivity extends BridgeActivity {
+public class MainActivity extends BridgeActivity implements PaymentResultWithDataListener, ExternalWalletListener {
     private static final int STATUS_BAR_COLOR = Color.parseColor("#326D75");
     private int lastCssTopFallback = 0;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(RazorpayNativePlugin.class);
         super.onCreate(savedInstanceState);
         configureNativeStatusBar();
         setupNonOverlayDecorInsets();
@@ -139,5 +144,38 @@ public class MainActivity extends BridgeActivity {
         );
 
         webView.post(() -> webView.evaluateJavascript(js, null));
+    }
+
+    private RazorpayNativePlugin getRazorpayNativePlugin() {
+        if (getBridge() == null) return null;
+        PluginHandle handle = getBridge().getPlugin("RazorpayNative");
+        if (handle != null && handle.getInstance() instanceof RazorpayNativePlugin) {
+            return (RazorpayNativePlugin) handle.getInstance();
+        }
+        return null;
+    }
+
+    @Override
+    public void onPaymentSuccess(String razorpayPaymentId, PaymentData paymentData) {
+        RazorpayNativePlugin plugin = getRazorpayNativePlugin();
+        if (plugin != null) {
+            plugin.dispatchPaymentSuccess(razorpayPaymentId, paymentData);
+        }
+    }
+
+    @Override
+    public void onPaymentError(int code, String response, PaymentData paymentData) {
+        RazorpayNativePlugin plugin = getRazorpayNativePlugin();
+        if (plugin != null) {
+            plugin.dispatchPaymentError(code, response, paymentData);
+        }
+    }
+
+    @Override
+    public void onExternalWalletSelected(String walletName, PaymentData paymentData) {
+        RazorpayNativePlugin plugin = getRazorpayNativePlugin();
+        if (plugin != null) {
+            plugin.dispatchExternalWallet(walletName, paymentData);
+        }
     }
 }
