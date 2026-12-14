@@ -118,6 +118,22 @@ export const OnboardingContainer: React.FC<OnboardingContainerProps> = ({ onComp
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [detailSlide, handleSwipeNext, handleSwipePrev]);
 
+  useEffect(() => {
+    const handleHardwareBack = (event: Event) => {
+      if (detailSlide) {
+        event.preventDefault();
+        setDetailSlide(null);
+        return;
+      }
+      if (currentIndex > 0) {
+        event.preventDefault();
+        handleSwipePrev();
+      }
+    };
+    window.addEventListener('hosttech:hardware-back', handleHardwareBack);
+    return () => window.removeEventListener('hosttech:hardware-back', handleHardwareBack);
+  }, [currentIndex, detailSlide, handleSwipePrev]);
+
   return (
     <MotionConfig reducedMotion="user">
       <div

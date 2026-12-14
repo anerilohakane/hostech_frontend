@@ -37,6 +37,8 @@ import {
 } from 'ionicons/icons';
 import { useAuth } from '../../context/AuthContext';
 import { authService } from '../../services';
+import { GoogleMapPreviewCard } from '../../components/GoogleMapLocation';
+import { isValidPhone10 } from '../../utils/validation';
 import { useHistory } from 'react-router-dom';
 
 const ResidentProfilePage: React.FC = () => {
@@ -92,6 +94,22 @@ const ResidentProfilePage: React.FC = () => {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editForm.name.trim().length < 2) {
+      setToastMessage('Full name must be at least 2 characters.');
+      return;
+    }
+    if (!isValidPhone10(editForm.phone)) {
+      setToastMessage('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (editForm.emergencyContactNumber.trim() && !isValidPhone10(editForm.emergencyContactNumber)) {
+      setToastMessage('Emergency contact number must be a valid 10-digit mobile number.');
+      return;
+    }
+    if (editForm.password.trim() && editForm.password.trim().length < 6) {
+      setToastMessage('New password must be at least 6 characters.');
+      return;
+    }
     try {
       await authService.updateProfile({
         name: editForm.name,
@@ -216,6 +234,23 @@ const ResidentProfilePage: React.FC = () => {
                 </IonLabel>
               </IonItem>
             </IonList>
+
+            {profile?.propertyId && (
+              <div style={{ marginTop: '14px' }}>
+                <GoogleMapPreviewCard
+                  name={profile.propertyId?.name}
+                  address={profile.propertyId?.address}
+                  city={profile.propertyId?.city}
+                  state={profile.propertyId?.state}
+                  pincode={profile.propertyId?.pincode}
+                  latitude={profile.propertyId?.latitude}
+                  longitude={profile.propertyId?.longitude}
+                  mapUrl={profile.propertyId?.mapUrl}
+                  height={175}
+                  title="PG Location & Directions"
+                />
+              </div>
+            )}
           </IonCardContent>
         </IonCard>
 

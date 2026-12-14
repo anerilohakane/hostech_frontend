@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   IonPage,
   IonContent,
@@ -28,7 +28,21 @@ import {
   peopleOutline,
 } from 'ionicons/icons';
 import { authService } from '../../services';
-import { loadRazorpayCheckoutScript } from '../../utils/razorpay';
+import {
+  HOSTTECH_RAZORPAY_DISPLAY_CONFIG,
+  loadRazorpayCheckoutScript,
+  normalizeRazorpayContact,
+} from '../../utils/razorpay';
+import { GoogleMapLocationPicker } from '../../components/GoogleMapLocation';
+import {
+  isValidBankAccount,
+  isValidEmail,
+  isValidIfsc,
+  isValidPhone10,
+  isValidPincode,
+  isValidUpi,
+  normalizeIndianMobile,
+} from '../../utils/validation';
 import { useHistory } from 'react-router-dom';
 
 const PLAN_PRICING: Record<string, { name: string; monthly: number; yearly: number }> = {
@@ -48,8 +62,24 @@ const RegisterPG: React.FC = () => {
   const [registeredEmail, setRegisteredEmail] = useState('');
   const [paidPaymentId, setPaidPaymentId] = useState('');
   const [welcomeEmailSent, setWelcomeEmailSent] = useState(true);
+  const [stateTouched, setStateTouched] = useState(false);
   const paymentLockRef = useRef(false);
   const history = useHistory();
+
+  useEffect(() => {
+    const handleHardwareBack = (event: Event) => {
+      if (loading) {
+        event.preventDefault();
+        return;
+      }
+      if (step > 1) {
+        event.preventDefault();
+        setStep((prev) => Math.max(1, prev - 1));
+      }
+    };
+    window.addEventListener('hosttech:hardware-back', handleHardwareBack);
+    return () => window.removeEventListener('hosttech:hardware-back', handleHardwareBack);
+  }, [step, loading]);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -65,6 +95,9 @@ const RegisterPG: React.FC = () => {
     city: '',
     state: 'Maharashtra',
     pincode: '',
+    latitude: undefined as number | undefined,
+    longitude: undefined as number | undefined,
+    mapUrl: '',
     // Step 3: Capacity, Sharing Rates & Utilities
     floorsCount: 2,
     roomsPerFloor: 7,
@@ -96,46 +129,82 @@ const RegisterPG: React.FC = () => {
 
   const handleNext = () => {
     if (step === 1) {
-      if (!formData.ownerName?.trim() || !formData.email?.trim() || !formData.phone?.trim()) {
-        setToastMessage('Please enter owner name, email, and phone number.');
+      if (formData.ownerName.trim().length < 2) {
+        setToastMessage('Please enter owner full name (at least 2 characters).');
         return;
       }
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(formData.email.trim())) {
+      if (!isValidEmail(formData.email)) {
         setToastMessage('Please enter a valid email address.');
         return;
       }
-    } else if (step === 2) {
-      if (!formData.pgName?.trim() || !formData.address?.trim() || !formData.city?.trim() || !formData.state?.trim()) {
-        setToastMessage('Please enter PG name, address, city, and state.');
+      if (!isValidPhone10(formData.phone)) {
+        setToastMessage('Please enter a valid 10-digit mobile number.');
         return;
       }
-      const cleanPin = String(formData.pincode || '').trim();
-      const pincodeRegex = /^[1-9][0-9]{5}$/;
-      if (!cleanPin || !pincodeRegex.test(cleanPin)) {
+    } else if (step === 2) {
+      if (formData.pgName.trim().length < 2) {
+        setToastMessage('Please enter PG / Hostel name (at least 2 characters).');
+        return;
+      }
+      if (formData.address.trim().length < 4) {
+        setToastMessage('Please enter complete street address (at least 4 characters).');
+        return;
+      }
+      if (formData.city.trim().length < 2 || !formData.state?.trim()) {
+        setToastMessage('Please enter PG city and state.');
+        return;
+      }
+      if (!isValidPincode(formData.pincode)) {
         setToastMessage('Please enter a valid 6-digit Indian PIN code (e.g. 411041).');
         return;
+      }
+    } else if (step === 3) {
+      const floors = Number(formData.floorsCount);
+      const perFloor = Number(formData.roomsPerFloor);
+      if (!Number.isInteger(floors) || floors < 1 || floors > 20) {
+        setToastMessage('Floors count must be between 1 and 20.');
+        return;
+      }
+      if (!Number.isInteger(perFloor) || perFloor < 1 || perFloor > 50) {
+        setToastMessage('Rooms per floor must be between 1 and 50.');
+        return;
+      }
+      if (
+        !(Number(formData.rent2Sharing) > 0) ||
+        !(Number(formData.rent3Sharing) > 0) ||
+        !(Number(formData.rent4Sharing) > 0)
+      ) {
+        setToastMessage('All sharing monthly rent amounts must be greater than ₹0.');
+        return;
+      }
+      if (formData.chargeElectricity) {
+        if (formData.electricityBillingType === 'per_unit' && !(Number(formData.electricityRate) > 0)) {
+          setToastMessage('Please enter a valid per-unit electricity rate greater than ₹0.');
+          return;
+        }
+        if (formData.electricityBillingType === 'fixed_monthly' && Number(formData.electricityFixedAmount) < 0) {
+          setToastMessage('Fixed monthly electricity charge cannot be negative.');
+          return;
+        }
       }
     } else if (step === 4) {
       const cleanAccName = String(formData.accountName || '').trim();
       const cleanBankName = String(formData.bankName || '').trim();
-      const cleanAccNo = String(formData.accountNumber || '').replace(/[\s-]+/g, '').trim();
-      const cleanIfsc = String(formData.ifscCode || '').replace(/\s+/g, '').toUpperCase().trim();
       const cleanUpi = String(formData.upiId || '').trim().toLowerCase();
 
-      if (!cleanAccName || !cleanBankName) {
+      if (cleanAccName.length < 2 || cleanBankName.length < 2) {
         setToastMessage('Please enter Bank Account Holder Name and Bank Name.');
         return;
       }
-      if (!/^[0-9]{9,18}$/.test(cleanAccNo)) {
+      if (!isValidBankAccount(formData.accountNumber)) {
         setToastMessage('Please enter a valid Bank Account Number (9 to 18 digits).');
         return;
       }
-      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleanIfsc)) {
+      if (!isValidIfsc(formData.ifscCode)) {
         setToastMessage('Please enter a valid 11-character IFSC Code (e.g. HDFC0001234).');
         return;
       }
-      if (cleanUpi && !/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$/.test(cleanUpi)) {
+      if (cleanUpi && !isValidUpi(cleanUpi)) {
         setToastMessage('Invalid UPI ID format. Expected format like yourpg@okaxis.');
         return;
       }
@@ -172,8 +241,9 @@ const RegisterPG: React.FC = () => {
         prefill: {
           name: orderRes.prefill?.name || formData.ownerName,
           email: orderRes.prefill?.email || formData.email,
-          contact: orderRes.prefill?.contact || formData.phone,
+          contact: normalizeRazorpayContact(orderRes.prefill?.contact || formData.phone),
         },
+        config: HOSTTECH_RAZORPAY_DISPLAY_CONFIG,
         notes: {
           planId: formData.planId,
           billingCycle: formData.billingCycle,
@@ -307,6 +377,7 @@ const RegisterPG: React.FC = () => {
             background: #f2c982;
           }
           .register-card {
+            box-sizing: border-box;
             width: 100%;
             max-width: 480px;
             background: #fff;
@@ -314,6 +385,27 @@ const RegisterPG: React.FC = () => {
             padding: 24px 20px;
             border: 1px solid #ece8df;
             box-shadow: 0 12px 30px rgba(37,86,93,.08);
+          }
+          .rg-row-2 {
+            display: flex;
+            gap: 8px;
+          }
+          .rg-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+          }
+          @media (max-width: 390px) {
+            .register-card {
+              padding: 18px 14px;
+            }
+            .rg-row-2 {
+              flex-direction: column;
+              gap: 0;
+            }
+            .rg-grid-3 {
+              grid-template-columns: 1fr;
+            }
           }
           .step-title {
             font: 800 17px/1.2 'Manrope', sans-serif;
@@ -471,11 +563,18 @@ const RegisterPG: React.FC = () => {
                   <IonInput
                     className="custom-input"
                     type="tel"
-                    placeholder="9876543210"
+                    inputmode="numeric"
+                    maxlength={10}
+                    placeholder="10-digit mobile number"
                     value={formData.phone}
-                    onIonInput={(e) => handleChange('phone', e.detail.value)}
-                    onIonChange={(e) => handleChange('phone', e.detail.value)}
+                    onIonInput={(e) => handleChange('phone', normalizeIndianMobile(e.detail.value))}
+                    onIonChange={(e) => handleChange('phone', normalizeIndianMobile(e.detail.value))}
                   />
+                  {formData.phone && !isValidPhone10(formData.phone) && (
+                    <span style={{ fontSize: '10px', color: '#e53935', marginTop: '4px', display: 'block' }}>
+                      Enter a valid 10-digit mobile number.
+                    </span>
+                  )}
                 </div>
                 <div style={{ background: '#f0f7f6', border: '1px solid #d0e4e0', borderRadius: '12px', padding: '12px 14px', marginTop: '10px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#326d75', fontWeight: 800, fontSize: '12px' }}>
@@ -526,13 +625,16 @@ const RegisterPG: React.FC = () => {
                 </div>
                 <div className="form-group">
                   <label>State & City</label>
-                  <div style={{ display: 'flex', gap: '8px' }}>
+                  <div className="rg-row-2">
                     <IonSelect
                       className="custom-input"
                       style={{ flex: 1.2 }}
                       value={formData.state}
                       placeholder="Select State"
-                      onIonChange={(e) => handleChange('state', e.detail.value)}
+                      onIonChange={(e) => {
+                        setStateTouched(true);
+                        handleChange('state', e.detail.value);
+                      }}
                     >
                       <IonSelectOption value="Maharashtra">Maharashtra</IonSelectOption>
                       <IonSelectOption value="Karnataka">Karnataka</IonSelectOption>
@@ -578,13 +680,39 @@ const RegisterPG: React.FC = () => {
                     </span>
                   )}
                 </div>
+
+                <GoogleMapLocationPicker
+                  propertyName={formData.pgName}
+                  allowStateOverride={!stateTouched}
+                  value={{
+                    address: formData.address,
+                    city: formData.city,
+                    state: formData.state,
+                    pincode: formData.pincode,
+                    latitude: formData.latitude,
+                    longitude: formData.longitude,
+                    mapUrl: formData.mapUrl,
+                  }}
+                  onChange={(updates) => {
+                    setFormData((prev) => ({
+                      ...prev,
+                      ...(updates.address !== undefined ? { address: updates.address } : {}),
+                      ...(updates.city !== undefined ? { city: updates.city } : {}),
+                      ...(updates.state !== undefined ? { state: updates.state } : {}),
+                      ...(updates.pincode !== undefined ? { pincode: updates.pincode } : {}),
+                      ...(updates.latitude !== undefined ? { latitude: updates.latitude } : {}),
+                      ...(updates.longitude !== undefined ? { longitude: updates.longitude } : {}),
+                      ...(updates.mapUrl !== undefined ? { mapUrl: updates.mapUrl } : {}),
+                    }));
+                  }}
+                />
               </div>
             )}
 
             {step === 3 && (
               <div>
                 <h2 className="step-title"><IonIcon icon={layersOutline} /> Initial Room Capacity</h2>
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div className="rg-row-2">
                   <div className="form-group" style={{ flex: 1 }}>
                     <label>Floors Count</label>
                     <IonInput
@@ -615,7 +743,7 @@ const RegisterPG: React.FC = () => {
                     Set rent amount according to sharing occupancy:
                   </p>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                  <div className="rg-grid-3">
                     <div className="form-group" style={{ margin: 0 }}>
                       <label style={{ fontSize: '10px' }}>2-Sharing</label>
                       <IonInput

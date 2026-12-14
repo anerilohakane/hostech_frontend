@@ -9,6 +9,22 @@ export interface RazorpayCheckoutOptions {
     name?: string;
     email?: string;
     contact?: string;
+    method?: 'upi' | 'card' | 'netbanking' | 'wallet';
+  };
+  config?: {
+    display?: {
+      blocks?: Record<
+        string,
+        {
+          name: string;
+          instruments: Array<{ method: string; flows?: string[]; apps?: string[] }>;
+        }
+      >;
+      sequence?: string[];
+      preferences?: {
+        show_default_blocks?: boolean;
+      };
+    };
   };
   notes?: Record<string, string>;
   theme?: {
@@ -24,6 +40,44 @@ export interface RazorpayCheckoutOptions {
     razorpay_order_id: string;
     razorpay_signature: string;
   }) => void;
+}
+
+/**
+ * Prioritizes UPI (PhonePe, Google Pay, Paytm, BHIM & QR) alongside Card, Netbanking, and Wallets
+ * in Razorpay Standard Checkout when UPI is enabled on the merchant account.
+ */
+export const HOSTTECH_RAZORPAY_DISPLAY_CONFIG: NonNullable<RazorpayCheckoutOptions['config']> = {
+  display: {
+    blocks: {
+      upi: {
+        name: 'Pay with UPI (PhonePe, GPay, Paytm)',
+        instruments: [
+          {
+            method: 'upi',
+          },
+        ],
+      },
+      other: {
+        name: 'Cards, Netbanking & Wallets',
+        instruments: [
+          { method: 'card' },
+          { method: 'netbanking' },
+          { method: 'wallet' },
+        ],
+      },
+    },
+    sequence: ['block.upi', 'block.other'],
+    preferences: {
+      show_default_blocks: true,
+    },
+  },
+};
+
+export function normalizeRazorpayContact(contact?: string): string {
+  const digits = String(contact || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+  return digits.slice(-10);
 }
 
 declare global {

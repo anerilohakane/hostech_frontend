@@ -50,8 +50,8 @@ const ResidentComplaints: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || !description) {
-      setToastMessage('Please fill all required complaint fields');
+    if (title.trim().length < 3 || description.trim().length < 10) {
+      setToastMessage('Please enter a clear title (min 3 chars) and description (min 10 chars).');
       return;
     }
 

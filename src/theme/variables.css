@@ -98,6 +98,14 @@ ion-content {
   --background: var(--ht-bg) !important;
   --color: var(--ht-text);
   color: var(--ht-text);
+  overflow-x: hidden;
+}
+
+.ion-page,
+.ion-page *,
+.ion-page *::before,
+.ion-page *::after {
+  box-sizing: border-box;
 }
 
 ion-header {
@@ -227,22 +235,50 @@ ion-fab-button { --background: var(--ht-primary); --background-activated: var(--
 
 ion-segment {
   --background: #e9f2ed;
+  background: #e9f2ed;
   border: 0;
   border-radius: 15px;
   padding: 4px;
   margin: 10px 14px;
 }
 ion-segment-button {
-  --color: #71847c;
+  --background: transparent;
+  --background-checked: var(--ht-primary);
+  --color: #36504d;
   --color-checked: #ffffff;
   --indicator-color: var(--ht-primary);
+  --indicator-height: 100%;
+  --indicator-box-shadow: 0 2px 8px rgba(37, 86, 93, 0.22);
   --border-radius: 12px;
+  border-radius: 12px;
   min-height: 36px;
   font-size: 12px;
   font-weight: 700;
   text-transform: none;
+  overflow: hidden;
+  transition: background-color 150ms ease, color 150ms ease;
 }
-ion-segment-button.segment-button-checked ion-label { color: #ffffff !important; }
+ion-segment-button::part(indicator) {
+  top: 0;
+  padding: 0;
+}
+ion-segment-button::part(indicator-background) {
+  background: var(--ht-primary);
+  border-radius: 12px;
+  height: 100%;
+}
+ion-segment-button::part(native) {
+  color: inherit;
+}
+ion-segment-button.segment-button-checked {
+  background: var(--ht-primary);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 86, 93, 0.22);
+}
+ion-segment-button.segment-button-checked ion-label {
+  color: #ffffff !important;
+  font-weight: 800;
+}
 
 ion-tab-bar {
   --background: #326d75 !important;
@@ -353,6 +389,20 @@ ion-modal::part(content) {
   border-radius: 26px 26px 0 0;
   background: #ffffff;
   overflow: hidden;
+}
+@media (min-width: 768px) {
+  ion-modal {
+    align-items: center;
+    --border-radius: 22px;
+    --height: auto;
+    --max-height: 88vh;
+    --width: min(92vw, 560px);
+    --box-shadow: 0 20px 56px rgba(17, 48, 37, 0.24);
+  }
+  ion-modal::part(content) {
+    border-radius: 22px;
+    max-height: 88vh;
+  }
 }
 ion-modal ion-content { --background: #ffffff !important; }
 ion-modal ion-header ion-toolbar {

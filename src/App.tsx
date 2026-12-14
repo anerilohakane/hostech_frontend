@@ -37,6 +37,7 @@ import './theme/variables.css';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Login from './pages/Login';
+import ResetPassword from './pages/ResetPassword';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminPayments from './pages/admin/AdminPayments';
 import AdminResidents from './pages/admin/AdminResidents';
@@ -66,6 +67,7 @@ import Terms from './pages/public/Terms';
 import Privacy from './pages/public/Privacy';
 import RefundPolicy from './pages/public/RefundPolicy';
 import { applyHostTechStatusBar } from './utils/statusBar';
+import { GlobalBackButtonHandler } from './components/GlobalBackButtonHandler';
 
 setupIonicReact();
 
@@ -186,6 +188,7 @@ const AppRoutes: React.FC = () => {
   return (
     <IonReactRouter>
       <GlobalStatusBarSync />
+      <GlobalBackButtonHandler />
       <IonRouterOutlet>
         <Route exact path="/" component={Home} />
         <Route exact path="/onboarding" component={Onboarding} />
@@ -196,6 +199,7 @@ const AppRoutes: React.FC = () => {
         <Route exact path="/privacy" component={Privacy} />
         <Route exact path="/refund-policy" component={RefundPolicy} />
         <Route exact path="/login" component={Login} />
+        <Route exact path="/reset-password" component={ResetPassword} />
         <Route exact path="/register-pg" component={RegisterPG} />
         <Route
           path="/vendor"

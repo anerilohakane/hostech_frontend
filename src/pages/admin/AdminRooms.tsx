@@ -22,8 +22,10 @@ import {
   IonRow,
   IonCol,
 } from '@ionic/react';
-import { businessOutline, personOutline, peopleOutline, closeOutline } from 'ionicons/icons';
+import { businessOutline, personOutline, peopleOutline, closeOutline, locationOutline } from 'ionicons/icons';
 import { propertyService, roomService } from '../../services';
+import { GoogleMapLocationPicker, GoogleMapPreviewCard } from '../../components/GoogleMapLocation';
+import { isValidEmail, isValidPhone10, isValidPincode } from '../../utils/validation';
 import { useHistory } from 'react-router-dom';
 
 const AdminRooms: React.FC = () => {
@@ -33,6 +35,16 @@ const AdminRooms: React.FC = () => {
   const [rooms, setRooms] = useState<any[]>([]);
   const [roomModalOpen, setRoomModalOpen] = useState(false);
   const [propModalOpen, setPropModalOpen] = useState(false);
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [locationDraft, setLocationDraft] = useState({
+    address: '',
+    city: '',
+    state: '',
+    pincode: '',
+    latitude: undefined as number | undefined,
+    longitude: undefined as number | undefined,
+    mapUrl: '',
+  });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // New Property Form (Full property details & Admin credentials)
@@ -40,9 +52,12 @@ const AdminRooms: React.FC = () => {
     name: '',
     pgType: 'Coliving',
     address: '',
-    city: 'Bengaluru',
-    state: 'Karnataka',
-    pincode: '560103',
+    city: '',
+    state: '',
+    pincode: '',
+    latitude: undefined as number | undefined,
+    longitude: undefined as number | undefined,
+    mapUrl: '',
     contactPerson: '',
     contactNumber: '',
     description: '',
@@ -151,6 +166,34 @@ const AdminRooms: React.FC = () => {
 
   const handleCreateProperty = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (propForm.name.trim().length < 2) {
+      setToastMessage('PG Property Name must be at least 2 characters.');
+      return;
+    }
+    if (propForm.address.trim().length < 4 || propForm.city.trim().length < 2 || propForm.state.trim().length < 2) {
+      setToastMessage('Please enter complete address, city, and state.');
+      return;
+    }
+    if (!isValidPincode(propForm.pincode)) {
+      setToastMessage('Please enter a valid 6-digit Indian PIN code.');
+      return;
+    }
+    if (propForm.adminName.trim().length < 2) {
+      setToastMessage('Admin full name must be at least 2 characters.');
+      return;
+    }
+    if (!isValidEmail(propForm.adminEmail)) {
+      setToastMessage('Please enter a valid Admin Login Email.');
+      return;
+    }
+    if (!isValidPhone10(propForm.adminPhone)) {
+      setToastMessage('Please enter a valid 10-digit Admin mobile number.');
+      return;
+    }
+    if (propForm.adminPassword.trim().length < 6) {
+      setToastMessage('Admin password must be at least 6 characters.');
+      return;
+    }
     try {
       const created = await propertyService.create(propForm);
       setToastMessage('PG Property created successfully!');
@@ -162,8 +205,64 @@ const AdminRooms: React.FC = () => {
     }
   };
 
+  const activeProperty = properties.find((p) => p._id === selectedProperty) || properties[0];
+
+  const handleOpenLocationModal = () => {
+    if (!activeProperty) return;
+    setLocationDraft({
+      address: activeProperty.address || '',
+      city: activeProperty.city || '',
+      state: activeProperty.state || '',
+      pincode: activeProperty.pincode || '',
+      latitude: activeProperty.latitude,
+      longitude: activeProperty.longitude,
+      mapUrl: activeProperty.mapUrl || '',
+    });
+    setLocationModalOpen(true);
+  };
+
+  const handleSavePropertyLocation = async () => {
+    if (!activeProperty) return;
+    if (locationDraft.address.trim().length < 4 || locationDraft.city.trim().length < 2) {
+      setToastMessage('Please enter a valid address and city before saving.');
+      return;
+    }
+    if (locationDraft.pincode && !isValidPincode(locationDraft.pincode)) {
+      setToastMessage('Please enter a valid 6-digit Indian PIN code.');
+      return;
+    }
+    try {
+      await propertyService.update(activeProperty._id, locationDraft);
+      setToastMessage('PG Google Maps location updated!');
+      setLocationModalOpen(false);
+      await loadProperties();
+    } catch (err: any) {
+      setToastMessage(err.response?.data?.error || 'Failed to update PG location');
+    }
+  };
+
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedProperty) {
+      setToastMessage('Please select or register a PG Property first.');
+      return;
+    }
+    if (!roomForm.roomNumber?.trim()) {
+      setToastMessage('Room Number is required.');
+      return;
+    }
+    if (Number(roomForm.floor) < 0 || Number(roomForm.floor) > 50) {
+      setToastMessage('Floor number must be between 0 and 50.');
+      return;
+    }
+    if (roomForm.rentalType !== 'Full Room (Single Tenant)' && (Number(roomForm.maxCapacity) < 1 || Number(roomForm.maxCapacity) > 20)) {
+      setToastMessage('Sharing capacity must be between 1 and 20.');
+      return;
+    }
+    if (!(Number(roomForm.defaultRent) > 0)) {
+      setToastMessage('Default monthly rent must be greater than ₹0.');
+      return;
+    }
     try {
       await roomService.createRoom({
         ...roomForm,
@@ -189,8 +288,8 @@ const AdminRooms: React.FC = () => {
       </IonHeader>
 
       <IonContent className="ion-padding" style={{ '--background': '#f8fafc' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '10px' }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', gap: '10px', flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
             <IonSelect
               value={selectedProperty}
               placeholder="Select Property"
@@ -224,6 +323,25 @@ const AdminRooms: React.FC = () => {
         <div style={{ marginBottom: '14px', fontSize: '13px', color: '#64748b', fontWeight: 600 }}>
           Total Rooms: <strong style={{ color: '#1e293b' }}>{rooms.length}</strong> (Flexible Single Tenant or Sharing)
         </div>
+
+        {activeProperty && (
+          <div style={{ marginBottom: '16px' }}>
+            <GoogleMapPreviewCard
+              name={activeProperty.name}
+              address={activeProperty.address}
+              city={activeProperty.city}
+              state={activeProperty.state}
+              pincode={activeProperty.pincode}
+              latitude={activeProperty.latitude}
+              longitude={activeProperty.longitude}
+              mapUrl={activeProperty.mapUrl}
+              height={150}
+              showDirections={false}
+              title={`${activeProperty.name} Location`}
+              onEditLocation={handleOpenLocationModal}
+            />
+          </div>
+        )}
 
         {rooms.map((r) => (
           <IonCard
@@ -459,23 +577,27 @@ const AdminRooms: React.FC = () => {
 
               <IonGrid style={{ padding: 0 }}>
                 <IonRow>
-                  <IonCol size="6">
+                  <IonCol size="12" sizeSm="6">
                     <IonItem lines="inset" style={{ '--padding-start': '0' }}>
                       <IonLabel position="stacked">City *</IonLabel>
                       <IonInput
                         required
+                        placeholder="e.g. Pune"
                         value={propForm.city}
-                        onIonChange={(e) => setPropForm({ ...propForm, city: e.detail.value! })}
+                        onIonChange={(e) => setPropForm({ ...propForm, city: e.detail.value || '' })}
                       />
                     </IonItem>
                   </IonCol>
-                  <IonCol size="6">
+                  <IonCol size="12" sizeSm="6">
                     <IonItem lines="inset" style={{ '--padding-start': '0' }}>
                       <IonLabel position="stacked">Pincode *</IonLabel>
                       <IonInput
                         required
+                        maxlength={6}
+                        inputmode="numeric"
+                        placeholder="e.g. 411041"
                         value={propForm.pincode}
-                        onIonChange={(e) => setPropForm({ ...propForm, pincode: e.detail.value! })}
+                        onIonChange={(e) => setPropForm({ ...propForm, pincode: (e.detail.value || '').replace(/\D/g, '').slice(0, 6) })}
                       />
                     </IonItem>
                   </IonCol>
@@ -486,10 +608,38 @@ const AdminRooms: React.FC = () => {
                 <IonLabel position="stacked">State *</IonLabel>
                 <IonInput
                   required
+                  placeholder="e.g. Maharashtra"
                   value={propForm.state}
-                  onIonChange={(e) => setPropForm({ ...propForm, state: e.detail.value! })}
+                  onIonChange={(e) => setPropForm({ ...propForm, state: e.detail.value || '' })}
                 />
               </IonItem>
+
+              <GoogleMapLocationPicker
+                compact
+                propertyName={propForm.name}
+                allowStateOverride={!propForm.state.trim()}
+                value={{
+                  address: propForm.address,
+                  city: propForm.city,
+                  state: propForm.state,
+                  pincode: propForm.pincode,
+                  latitude: propForm.latitude,
+                  longitude: propForm.longitude,
+                  mapUrl: propForm.mapUrl,
+                }}
+                onChange={(updates) => {
+                  setPropForm((prev) => ({
+                    ...prev,
+                    ...(updates.address !== undefined ? { address: updates.address } : {}),
+                    ...(updates.city !== undefined ? { city: updates.city } : {}),
+                    ...(updates.state !== undefined ? { state: updates.state } : {}),
+                    ...(updates.pincode !== undefined ? { pincode: updates.pincode } : {}),
+                    ...(updates.latitude !== undefined ? { latitude: updates.latitude } : {}),
+                    ...(updates.longitude !== undefined ? { longitude: updates.longitude } : {}),
+                    ...(updates.mapUrl !== undefined ? { mapUrl: updates.mapUrl } : {}),
+                  }));
+                }}
+              />
 
               {/* Section 2: Property Admin Credentials */}
               <div style={{ margin: '22px 0 12px 0', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '16px' }}>
@@ -552,6 +702,85 @@ const AdminRooms: React.FC = () => {
                 Register Property & Admin Account
               </IonButton>
             </form>
+          </IonContent>
+        </IonModal>
+
+        {/* Update PG Location Modal */}
+        <IonModal isOpen={locationModalOpen} onDidDismiss={() => setLocationModalOpen(false)}>
+          <IonHeader>
+            <IonToolbar>
+              <IonTitle>Update Google Maps Location</IonTitle>
+              <IonButtons slot="end">
+                <IonButton onClick={() => setLocationModalOpen(false)} style={{ color: '#ffffff', fontWeight: 800 }}>
+                  <IonIcon icon={closeOutline} slot="start" />
+                  Close
+                </IonButton>
+              </IonButtons>
+            </IonToolbar>
+          </IonHeader>
+          <IonContent className="ion-padding" style={{ '--padding-bottom': 'calc(env(safe-area-inset-bottom, 24px) + 40px)' }}>
+            <GoogleMapLocationPicker
+              propertyName={activeProperty?.name}
+              value={locationDraft}
+              onChange={(updates) => {
+                setLocationDraft((prev) => ({
+                  ...prev,
+                  ...(updates.address ? { address: updates.address } : {}),
+                  ...(updates.city ? { city: updates.city } : {}),
+                  ...(updates.state ? { state: updates.state } : {}),
+                  ...(updates.pincode ? { pincode: updates.pincode } : {}),
+                  ...(updates.latitude !== undefined ? { latitude: updates.latitude } : {}),
+                  ...(updates.longitude !== undefined ? { longitude: updates.longitude } : {}),
+                  ...(updates.mapUrl !== undefined ? { mapUrl: updates.mapUrl } : {}),
+                }));
+              }}
+            />
+
+            <IonItem lines="inset" style={{ '--padding-start': '0' }}>
+              <IonLabel position="stacked">Address</IonLabel>
+              <IonInput
+                value={locationDraft.address}
+                onIonChange={(e) => setLocationDraft((prev) => ({ ...prev, address: e.detail.value || '' }))}
+              />
+            </IonItem>
+
+            <IonGrid style={{ padding: 0 }}>
+              <IonRow>
+                <IonCol size="6">
+                  <IonItem lines="inset" style={{ '--padding-start': '0' }}>
+                    <IonLabel position="stacked">City</IonLabel>
+                    <IonInput
+                      value={locationDraft.city}
+                      onIonChange={(e) => setLocationDraft((prev) => ({ ...prev, city: e.detail.value || '' }))}
+                    />
+                  </IonItem>
+                </IonCol>
+                <IonCol size="6">
+                  <IonItem lines="inset" style={{ '--padding-start': '0' }}>
+                    <IonLabel position="stacked">Pincode</IonLabel>
+                    <IonInput
+                      value={locationDraft.pincode}
+                      onIonChange={(e) => setLocationDraft((prev) => ({ ...prev, pincode: e.detail.value || '' }))}
+                    />
+                  </IonItem>
+                </IonCol>
+              </IonRow>
+            </IonGrid>
+
+            <IonButton
+              expand="block"
+              onClick={handleSavePropertyLocation}
+              style={{
+                '--background': '#326d75',
+                '--color': '#ffffff',
+                marginTop: '18px',
+                height: '46px',
+                fontWeight: 800,
+              }}
+            >
+              <IonIcon icon={locationOutline} slot="start" />
+              Save Location Pin
+            </IonButton>
           </IonContent>
         </IonModal>
 

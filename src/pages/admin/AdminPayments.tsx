@@ -173,8 +173,13 @@ const AdminPayments: React.FC = () => {
 
   const handleRecordCash = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cashResidentId || !cashRentMonth || !cashAmount) {
-      setToastMessage('Please complete all cash recording fields');
+    const numericCash = Number(cashAmount);
+    if (!cashResidentId || !cashRentMonth) {
+      setToastMessage('Please select resident and rent month.');
+      return;
+    }
+    if (!Number.isFinite(numericCash) || numericCash <= 0) {
+      setToastMessage('Please enter a valid cash amount greater than ₹0.');
       return;
     }
     try {

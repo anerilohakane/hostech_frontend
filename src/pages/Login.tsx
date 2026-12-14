@@ -23,8 +23,9 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services';
 import { API_BASE_URL } from '../services/api';
-import { useHistory } from 'react-router-dom';
 import { applyHostTechStatusBar } from '../utils/statusBar';
+import { isValidEmail } from '../utils/validation';
+import { useHistory } from 'react-router-dom';
 
 const Login: React.FC = () => {
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
@@ -52,6 +53,10 @@ const Login: React.FC = () => {
     e.preventDefault();
     if (!forgotEmail.trim() || !newPassword.trim()) {
       setToastMessage('Please enter email and new password');
+      return;
+    }
+    if (!isValidEmail(forgotEmail)) {
+      setToastMessage('Please enter a valid email address');
       return;
     }
     if (newPassword.trim().length < 6) {
@@ -91,6 +96,10 @@ const Login: React.FC = () => {
 
     if (!cleanEmail || !cleanPassword) {
       setToastMessage('Please enter your email and password');
+      return;
+    }
+    if (!isValidEmail(cleanEmail)) {
+      setToastMessage('Please enter a valid email address');
       return;
     }
 

@@ -16,21 +16,33 @@ import './AdminDashboard.css';
 const AdminDashboard: React.FC = () => {
   const [stats, setStats] = useState<any>(null);
   const [properties, setProperties] = useState<any[]>([]);
-  const [selectedProperty, setSelectedProperty] = useState('');
+  const { user, logout } = useAuth();
+  const [selectedProperty, setSelectedProperty] = useState<string>(user?.propertyId || '');
   const [subscription, setSubscription] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const { user, logout } = useAuth();
   const history = useHistory();
 
-  const loadData = async () => {
+  const loadData = async (explicitPropertyId?: string) => {
     try {
-      const [statsRes, propsRes, subRes] = await Promise.all([
-        reportService.getDashboardStats(selectedProperty || undefined),
-        propertyService.getAll(),
+      const propsRes = await propertyService.getAll();
+      setProperties(propsRes);
+
+      const candidateId = explicitPropertyId !== undefined ? explicitPropertyId : selectedProperty;
+      const ownedProperty =
+        propsRes.find((p: any) => p._id === candidateId) ||
+        propsRes.find((p: any) => p._id === user?.propertyId) ||
+        propsRes[0];
+      const activePropertyId = ownedProperty?._id || '';
+
+      if (activePropertyId && activePropertyId !== selectedProperty) {
+        setSelectedProperty(activePropertyId);
+      }
+
+      const [statsRes, subRes] = await Promise.all([
+        reportService.getDashboardStats(activePropertyId || undefined),
         subscriptionService.getMySubscription().catch(() => null),
       ]);
       setStats(statsRes);
-      setProperties(propsRes);
       if (subRes?.subscription) setSubscription(subRes.subscription);
     } catch (err) {
       console.error(err);
@@ -39,8 +51,14 @@ const AdminDashboard: React.FC = () => {
     }
   };
 
-  useEffect(() => { loadData(); }, [selectedProperty]);
-  const doRefresh = async (event: CustomEvent) => { await loadData(); event.detail.complete(); };
+  useEffect(() => {
+    void loadData(selectedProperty || undefined);
+  }, [selectedProperty]);
+  const doRefresh = async (event: CustomEvent) => {
+    await loadData(selectedProperty || undefined);
+    event.detail.complete();
+  };
+  const activeProperty = properties.find((p) => p._id === selectedProperty) || properties[0];
   const cards = stats?.summaryCards || {};
   const occupancy = cards.totalBeds ? Math.round(((cards.occupiedBeds || 0) / cards.totalBeds) * 100) : 0;
   const money = (amount: number | undefined) => `₹${(amount ?? 0).toLocaleString('en-IN')}`;
@@ -108,10 +126,25 @@ const AdminDashboard: React.FC = () => {
                 <p>{stats?.currentMonth || 'This month'} at a glance</p>
               </div>
               <div className="property-picker">
-                <IonSelect interface="popover" value={selectedProperty} placeholder="All properties" onIonChange={(e) => setSelectedProperty(e.detail.value)} aria-label="Select property">
-                  <IonSelectOption value="">All properties</IonSelectOption>
-                  {properties.map((property) => <IonSelectOption key={property._id} value={property._id}>{property.name}</IonSelectOption>)}
-                </IonSelect>
+                {properties.length > 1 ? (
+                  <IonSelect
+                    interface="popover"
+                    value={activeProperty?._id || selectedProperty}
+                    placeholder={activeProperty?.name || 'My PG Property'}
+                    onIonChange={(e) => setSelectedProperty(e.detail.value)}
+                    aria-label="Select property"
+                  >
+                    {properties.map((property) => (
+                      <IonSelectOption key={property._id} value={property._id}>
+                        {property.name}
+                      </IonSelectOption>
+                    ))}
+                  </IonSelect>
+                ) : (
+                  <div className="property-badge-single" title={activeProperty?.name || 'My PG Property'}>
+                    {activeProperty?.name || (loading ? 'Loading PG...' : 'My PG Property')}
+                  </div>
+                )}
               </div>
             </div>
             <div className="hero-stats">

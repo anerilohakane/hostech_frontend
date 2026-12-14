@@ -126,7 +126,7 @@ const VendorDashboard: React.FC = () => {
           <IonSegment
             value={tab}
             onIonChange={(e: any) => setTab(e.detail.value)}
-            style={{ '--background': 'transparent' }}
+            style={{ margin: '6px 8px' }}
           >
             <IonSegmentButton value="overview">
               <IonLabel>Overview</IonLabel>

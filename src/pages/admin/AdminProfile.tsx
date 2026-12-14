@@ -39,7 +39,11 @@ import {
 } from 'ionicons/icons';
 import { useAuth } from '../../context/AuthContext';
 import { propertyService, settingsService, authService, subscriptionService } from '../../services';
-import { loadRazorpayCheckoutScript } from '../../utils/razorpay';
+import {
+  HOSTTECH_RAZORPAY_DISPLAY_CONFIG,
+  loadRazorpayCheckoutScript,
+  normalizeRazorpayContact,
+} from '../../utils/razorpay';
 import { useHistory } from 'react-router-dom';
 
 const AdminProfilePage: React.FC = () => {
@@ -276,8 +280,9 @@ const AdminProfilePage: React.FC = () => {
         prefill: {
           name: orderRes.prefill?.name || user?.name || '',
           email: orderRes.prefill?.email || user?.email || '',
-          contact: orderRes.prefill?.contact || '',
+          contact: normalizeRazorpayContact(orderRes.prefill?.contact),
         },
+        config: HOSTTECH_RAZORPAY_DISPLAY_CONFIG,
         theme: { color: '#326d75' },
         modal: {
           backdropclose: false,

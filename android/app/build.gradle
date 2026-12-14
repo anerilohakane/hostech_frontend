@@ -52,3 +52,18 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+if (!project.hasProperty('skipWebSync')) {
+    def webRoot = rootProject.projectDir.parentFile
+    tasks.register('syncWebAssetsForApk', Exec) {
+        workingDir webRoot
+        def isWin = System.getProperty('os.name').toLowerCase().contains('windows')
+        if (isWin) {
+            commandLine 'cmd', '/c', 'npm run build && npx cap copy android'
+        } else {
+            commandLine 'sh', '-c', 'npm run build && npx cap copy android'
+        }
+        outputs.upToDateWhen { false }
+    }
+    preBuild.dependsOn('syncWebAssetsForApk')
+}

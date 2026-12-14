@@ -164,6 +164,11 @@ const AdminResidents: React.FC = () => {
     e.preventDefault();
     if (isSubmitting) return;
 
+    if (!formData.fullName?.trim() || formData.fullName.trim().length < 2) {
+      setToastMessage('Please enter resident full name (at least 2 characters).');
+      return;
+    }
+
     if (!formData.roomId) {
       setToastMessage('Please select a room. If no rooms are available, add rooms first.');
       return;
@@ -196,8 +201,21 @@ const AdminResidents: React.FC = () => {
 
     const rPaid = Number(formData.rentPaid || 0);
     const pAmount = Number(formData.planAmount || 0);
+    const mRent = Number(formData.monthlyRent || 0);
     const dPaid = Number(formData.advancePayment || 0);
     const sDeposit = Number(formData.securityDeposit || 0);
+    if (!(mRent > 0)) {
+      setToastMessage('Monthly rent must be greater than ₹0.');
+      return;
+    }
+    if (sDeposit < 0) {
+      setToastMessage('Security deposit cannot be negative.');
+      return;
+    }
+    if (formData.emergencyContactNumber?.trim() && formData.emergencyContactNumber.replace(/\D/g, '').length !== 10) {
+      setToastMessage('Emergency contact number must be a valid 10-digit mobile number.');
+      return;
+    }
     if (rPaid < 0 || rPaid > pAmount) {
       setToastMessage('Rent paid cannot be negative or greater than the total plan rent amount.');
       return;

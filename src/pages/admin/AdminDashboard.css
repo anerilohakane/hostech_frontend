@@ -35,8 +35,9 @@
 .dashboard-hero .eyebrow { color: #f4d4ad; }
 .dashboard-hero h1 { margin: 5px 0 3px; color: #ffffff; font: 800 clamp(19px, 5vw, 24px)/1.18 'Manrope', sans-serif; letter-spacing: -.045em; }
 .dashboard-hero p { color: rgba(255,255,255,.84); font-size: 11px; }
-.property-picker { flex: 0 0 auto; margin-top: 5px; max-width: 142px; border: 1px solid rgba(255,255,255,.35); border-radius: 9px; background: rgba(255,255,255,.13); }
-.property-picker ion-select { min-height: 34px; padding: 0 9px; color: #fff !important; --placeholder-color: rgba(255,255,255,.95); font-size: 10px; font-weight: 700; }
+.property-picker { flex: 0 0 auto; margin-top: 5px; max-width: 170px; border: 1px solid rgba(255,255,255,.35); border-radius: 9px; background: rgba(255,255,255,.13); }
+.property-picker ion-select { min-height: 34px; padding: 0 9px; color: #fff !important; --placeholder-color: rgba(255,255,255,.95); font-size: 11px; font-weight: 700; }
+.property-badge-single { min-height: 34px; display: flex; align-items: center; padding: 0 11px; color: #ffffff; font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 20px; padding-top: 13px; border-top: 1px solid rgba(255,255,255,.24); position: relative; z-index: 1; }
 .hero-stats div { min-width: 0; padding: 7px 8px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.1); }
 .hero-stats span { display: block; color: rgba(255,255,255,.77); font-size: 9px; font-weight: 600; white-space: nowrap; }
