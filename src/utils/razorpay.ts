@@ -57,16 +57,8 @@ export const HOSTTECH_RAZORPAY_DISPLAY_CONFIG: NonNullable<RazorpayCheckoutOptio
           },
         ],
       },
-      other: {
-        name: 'Cards, Netbanking & Wallets',
-        instruments: [
-          { method: 'card' },
-          { method: 'netbanking' },
-          { method: 'wallet' },
-        ],
-      },
     },
-    sequence: ['block.upi', 'block.other'],
+    sequence: ['block.upi'],
     preferences: {
       show_default_blocks: true,
     },
