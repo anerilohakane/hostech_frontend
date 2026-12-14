@@ -37,7 +37,33 @@ import {
 } from 'ionicons/icons';
 import { paymentService, residentService, rentService } from '../../services';
 
-const getCurrentMonthStr = () => new Date().toISOString().slice(0, 7);
+const formatLocalDateStr = (d = new Date()) => {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+};
+
+const getCurrentDateStr = () => formatLocalDateStr(new Date());
+const getCurrentMonthStr = () => getCurrentDateStr().slice(0, 7);
+
+const CALENDAR_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const clampDayInMonth = (year: number, monthNum1Based: number, day: number) => {
+  const maxDays = new Date(year, monthNum1Based, 0).getDate();
+  return Math.max(1, Math.min(day, maxDays));
+};
+
+const buildDateStr = (year: number, monthNum1Based: number, day: number) => {
+  const clamped = clampDayInMonth(year, monthNum1Based, day);
+  return `${year}-${String(monthNum1Based).padStart(2, '0')}-${String(clamped).padStart(2, '0')}`;
+};
+
+const shiftYearMonth = (ymd: string, deltaMonths: number) => {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const shiftedFirst = new Date(y, m - 1 + deltaMonths, 1);
+  return buildDateStr(shiftedFirst.getFullYear(), shiftedFirst.getMonth() + 1, d || 1);
+};
 
 const CALENDAR_MONTHS = [
   { num: '01', short: 'Jan', full: 'January' },
@@ -68,9 +94,11 @@ const AdminPayments: React.FC = () => {
   // Cash payment form state
   const [cashResidentId, setCashResidentId] = useState('');
   const [cashRentRecordId, setCashRentRecordId] = useState('');
+  const [cashRentDate, setCashRentDate] = useState<string>(getCurrentDateStr);
   const [cashRentMonth, setCashRentMonth] = useState<string>(getCurrentMonthStr);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
-  const [tempPickerMonth, setTempPickerMonth] = useState<string>(getCurrentMonthStr);
+  const [tempPickerDate, setTempPickerDate] = useState<string>(getCurrentDateStr);
+  const [pickerViewMode, setPickerViewMode] = useState<'days' | 'months'>('days');
   const [cashAmount, setCashAmount] = useState<number>(0);
   const [cashPlanType, setCashPlanType] = useState<'monthly' | 'quarterly' | 'yearly'>('monthly');
   const [cashRemarks, setCashRemarks] = useState('');
@@ -81,12 +109,25 @@ const AdminPayments: React.FC = () => {
     return new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1));
   };
 
-  const applyMonthSelection = (
-    monthYm: string,
+  const formatDateLabel = (ymd: string, short = false) => {
+    if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return 'Choose Date';
+    const [year, month, day] = ymd.split('-').map(Number);
+    return new Intl.DateTimeFormat('en-IN', {
+      day: 'numeric',
+      month: short ? 'short' : 'long',
+      year: 'numeric',
+    }).format(new Date(year, month - 1, day));
+  };
+
+  const applyDateSelection = (
+    dateYmd: string,
     resId: string,
     records: any[],
     plan: 'monthly' | 'quarterly' | 'yearly'
   ) => {
+    const validYmd = /^\d{4}-\d{2}-\d{2}$/.test(dateYmd) ? dateYmd : getCurrentDateStr();
+    const monthYm = validYmd.slice(0, 7);
+    setCashRentDate(validYmd);
     setCashRentMonth(monthYm);
     const matching = records.find((r: any) => r.rentMonth === monthYm);
     if (matching) {
@@ -160,11 +201,15 @@ const AdminPayments: React.FC = () => {
       setRentRecords(records);
       if (records.length > 0) {
         const targetRecord = records.find((r: any) => r.rentMonth === cashRentMonth) || records[0];
-        setCashRentMonth(targetRecord.rentMonth || getCurrentMonthStr());
+        const targetYm = targetRecord.rentMonth || getCurrentMonthStr();
+        const [ty, tm] = targetYm.split('-').map(Number);
+        const currentDay = Number((cashRentDate || getCurrentDateStr()).split('-')[2] || 1);
+        setCashRentMonth(targetYm);
+        setCashRentDate(buildDateStr(ty, tm, currentDay));
         setCashRentRecordId(targetRecord._id);
         setCashAmount(Number(targetRecord.outstandingAmount || 0));
       } else {
-        applyMonthSelection(cashRentMonth || getCurrentMonthStr(), resId, [], cashPlanType);
+        applyDateSelection(cashRentDate || getCurrentDateStr(), resId, [], cashPlanType);
       }
     } catch (err) {
       console.error(err);
@@ -175,7 +220,7 @@ const AdminPayments: React.FC = () => {
     e.preventDefault();
     const numericCash = Number(cashAmount);
     if (!cashResidentId || !cashRentMonth) {
-      setToastMessage('Please select resident and rent month.');
+      setToastMessage('Please select resident and rent date.');
       return;
     }
     if (!Number.isFinite(numericCash) || numericCash <= 0) {
@@ -187,6 +232,7 @@ const AdminPayments: React.FC = () => {
         residentId: cashResidentId,
         rentRecordId: cashRentRecordId || undefined,
         rentMonth: cashRentMonth,
+        paymentDate: cashRentDate,
         amount: Number(cashAmount),
         remarks: cashRemarks,
         planType: cashPlanType,
@@ -195,6 +241,7 @@ const AdminPayments: React.FC = () => {
       setCashRemarks('');
       setCashResidentId('');
       setCashRentRecordId('');
+      setCashRentDate(getCurrentDateStr());
       setCashRentMonth(getCurrentMonthStr());
       setRentRecords([]);
       setCashAmount(0);
@@ -310,11 +357,90 @@ const AdminPayments: React.FC = () => {
             cursor: pointer;
           }
           .ht-cal-year-label {
+            appearance: none;
+            border: none;
+            background: transparent;
             font-family: 'Manrope', sans-serif;
-            font-size: 17px;
+            font-size: 16.5px;
             font-weight: 800;
             color: #303b3c;
             letter-spacing: -0.02em;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 10px;
+          }
+          .ht-cal-year-label:hover {
+            background: #f2f7f5;
+          }
+          .ht-cal-mode-pill {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #25565d;
+            background: #eaf1ee;
+            padding: 2px 7px;
+            border-radius: 999px;
+          }
+          .ht-cal-weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 6px;
+            padding: 0 2px;
+          }
+          .ht-cal-weekday {
+            text-align: center;
+            font-family: 'Manrope', sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            color: #7d918a;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+          }
+          .ht-cal-days-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 6px;
+          }
+          .ht-cal-day-btn {
+            appearance: none;
+            position: relative;
+            border: 1.5px solid #e5ebe7;
+            background: #ffffff;
+            color: #303b3c;
+            border-radius: 12px;
+            min-height: 42px;
+            padding: 4px 2px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+            font-family: 'Manrope', sans-serif;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.16s ease;
+          }
+          .ht-cal-day-btn.is-current:not(.is-selected) {
+            border-color: #9dc2be;
+            background: #f2f7f5;
+          }
+          .ht-cal-day-btn.is-selected {
+            background: linear-gradient(145deg, #397b80 0%, #326d75 100%);
+            border-color: #25565d;
+            color: #ffffff;
+            box-shadow: 0 6px 14px rgba(50, 109, 117, 0.25);
+          }
+          .ht-cal-day-sub {
+            font-size: 8.5px;
+            font-weight: 800;
+            line-height: 1;
+            color: #25565d;
+          }
+          .ht-cal-day-btn.is-selected .ht-cal-day-sub {
+            color: #f2c982;
           }
           .ht-cal-grid {
             display: grid;
@@ -521,11 +647,12 @@ const AdminPayments: React.FC = () => {
                   lines="inset"
                   style={{ '--padding-start': '0px', marginBottom: '16px' }}
                   onClick={() => {
-                    setTempPickerMonth(cashRentMonth || getCurrentMonthStr());
+                    setTempPickerDate(cashRentDate || getCurrentDateStr());
+                    setPickerViewMode('days');
                     setMonthPickerOpen(true);
                   }}
                 >
-                  <IonLabel position="stacked" style={{ fontWeight: '600' }}>Select Rent Month *</IonLabel>
+                  <IonLabel position="stacked" style={{ fontWeight: '600' }}>Select Rent Date & Month *</IonLabel>
                   <div
                     style={{
                       width: '100%',
@@ -539,7 +666,7 @@ const AdminPayments: React.FC = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                       <IonIcon icon={calendarOutline} style={{ color: '#326d75', fontSize: '18px', flexShrink: 0 }} />
                       <span style={{ fontSize: '15px', fontWeight: 600, color: '#1e293b' }}>
-                        {formatMonthLabel(cashRentMonth)}
+                        {formatDateLabel(cashRentDate)}
                       </span>
                     </div>
                     {(() => {
@@ -553,7 +680,7 @@ const AdminPayments: React.FC = () => {
                       }
                       return (
                         <IonBadge color="light" style={{ fontSize: '11px', color: '#326d75' }}>
-                          {cashRentMonth}
+                          {cashRentDate}
                         </IonBadge>
                       );
                     })()}
@@ -568,7 +695,7 @@ const AdminPayments: React.FC = () => {
                       const nextPlan = e.detail.value as 'monthly' | 'quarterly' | 'yearly';
                       setCashPlanType(nextPlan);
                       if (!cashRentRecordId && cashResidentId) {
-                        applyMonthSelection(cashRentMonth, cashResidentId, rentRecords, nextPlan);
+                        applyDateSelection(cashRentDate, cashResidentId, rentRecords, nextPlan);
                       }
                     }}
                   >
@@ -605,20 +732,24 @@ const AdminPayments: React.FC = () => {
           </IonCard>
         )}
 
-        {/* Calendar Month Picker Modal */}
+        {/* Calendar Date & Month Picker Modal */}
         <IonModal
           isOpen={monthPickerOpen}
           onDidDismiss={() => setMonthPickerOpen(false)}
           className="ht-month-picker-modal"
         >
           {(() => {
-            const safeTemp = (tempPickerMonth && /^\d{4}-\d{2}$/.test(tempPickerMonth))
-              ? tempPickerMonth
-              : getCurrentMonthStr();
-            const pickerYear = Number(safeTemp.slice(0, 4));
-            const pickerMonthNum = safeTemp.slice(5, 7);
-            const realNowYm = getCurrentMonthStr();
-            const matchedPreview = rentRecords.find((r) => r.rentMonth === safeTemp);
+            const safeTempDate = (tempPickerDate && /^\d{4}-\d{2}-\d{2}$/.test(tempPickerDate))
+              ? tempPickerDate
+              : getCurrentDateStr();
+            const safeTempMonth = safeTempDate.slice(0, 7);
+            const [pickerYear, pickerMonthNumVal, pickerDayVal] = safeTempDate.split('-').map(Number);
+            const realTodayYmd = getCurrentDateStr();
+            const realNowYm = realTodayYmd.slice(0, 7);
+            const matchedPreview = rentRecords.find((r) => r.rentMonth === safeTempMonth);
+
+            const firstWeekday = new Date(pickerYear, pickerMonthNumVal - 1, 1).getDay();
+            const daysInMonth = new Date(pickerYear, pickerMonthNumVal, 0).getDate();
 
             return (
               <div className="ht-cal-sheet">
@@ -629,10 +760,10 @@ const AdminPayments: React.FC = () => {
                     </span>
                     <div>
                       <div style={{ fontSize: '16px', fontWeight: 800, color: '#303b3c', lineHeight: 1.2 }}>
-                        Select Rent Month
+                        {pickerViewMode === 'days' ? 'Select Rent Date' : 'Select Rent Month'}
                       </div>
                       <div style={{ fontSize: '11.5px', fontWeight: 500, color: '#64748b' }}>
-                        {formatMonthLabel(safeTemp)}
+                        {formatDateLabel(safeTempDate)}
                         {matchedPreview
                           ? ` • Due ₹${Number(matchedPreview.outstandingAmount || 0).toLocaleString('en-IN')}`
                           : ''}
@@ -656,12 +787,17 @@ const AdminPayments: React.FC = () => {
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                       {rentRecords.map((rec) => {
-                        const activeChip = safeTemp === rec.rentMonth;
+                        const activeChip = safeTempMonth === rec.rentMonth;
                         return (
                           <button
                             key={rec._id}
                             type="button"
-                            onClick={() => setTempPickerMonth(rec.rentMonth)}
+                            onClick={() => {
+                              const [cy, cm] = String(rec.rentMonth).split('-').map(Number);
+                              if (cy && cm) {
+                                setTempPickerDate(buildDateStr(cy, cm, pickerDayVal));
+                              }
+                            }}
                             style={{
                               appearance: 'none',
                               border: activeChip ? '1.5px solid #25565d' : '1px solid #cbd5e1',
@@ -686,49 +822,109 @@ const AdminPayments: React.FC = () => {
                   <button
                     type="button"
                     className="ht-cal-year-nav"
-                    onClick={() => setTempPickerMonth(`${pickerYear - 1}-${pickerMonthNum}`)}
-                    aria-label="Previous year"
+                    onClick={() => {
+                      if (pickerViewMode === 'days') {
+                        setTempPickerDate(shiftYearMonth(safeTempDate, -1));
+                      } else {
+                        setTempPickerDate(buildDateStr(pickerYear - 1, pickerMonthNumVal, pickerDayVal));
+                      }
+                    }}
+                    aria-label={pickerViewMode === 'days' ? 'Previous month' : 'Previous year'}
                   >
                     <IonIcon icon={chevronBackOutline} />
                   </button>
-                  <span className="ht-cal-year-label">{pickerYear}</span>
+                  <button
+                    type="button"
+                    className="ht-cal-year-label"
+                    onClick={() => setPickerViewMode((m) => (m === 'days' ? 'months' : 'days'))}
+                  >
+                    <span>
+                      {pickerViewMode === 'days' ? formatMonthLabel(safeTempMonth) : pickerYear}
+                    </span>
+                    <span className="ht-cal-mode-pill">
+                      {pickerViewMode === 'days' ? 'Months' : 'Dates'}
+                    </span>
+                  </button>
                   <button
                     type="button"
                     className="ht-cal-year-nav"
-                    onClick={() => setTempPickerMonth(`${pickerYear + 1}-${pickerMonthNum}`)}
-                    aria-label="Next year"
+                    onClick={() => {
+                      if (pickerViewMode === 'days') {
+                        setTempPickerDate(shiftYearMonth(safeTempDate, 1));
+                      } else {
+                        setTempPickerDate(buildDateStr(pickerYear + 1, pickerMonthNumVal, pickerDayVal));
+                      }
+                    }}
+                    aria-label={pickerViewMode === 'days' ? 'Next month' : 'Next year'}
                   >
                     <IonIcon icon={chevronForwardOutline} />
                   </button>
                 </div>
 
-                <div className="ht-cal-grid" role="listbox" aria-label={`Months of ${pickerYear}`}>
-                  {CALENDAR_MONTHS.map((m) => {
-                    const ym = `${pickerYear}-${m.num}`;
-                    const isSelected = safeTemp === ym;
-                    const isCurrent = realNowYm === ym;
-                    const unpaidRec = rentRecords.find((r) => r.rentMonth === ym);
-                    return (
-                      <button
-                        key={ym}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        className={`ht-cal-month-btn ${isSelected ? 'is-selected' : ''} ${isCurrent ? 'is-current' : ''}`}
-                        onClick={() => setTempPickerMonth(ym)}
-                      >
-                        <span>{m.short}</span>
-                        {unpaidRec ? (
-                          <span className="ht-cal-month-due">
-                            ₹{Number(unpaidRec.outstandingAmount || 0).toLocaleString('en-IN')}
-                          </span>
-                        ) : (
-                          <span className="ht-cal-month-sub">{isCurrent ? 'Current' : m.num}</span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                {pickerViewMode === 'days' ? (
+                  <>
+                    <div className="ht-cal-weekdays">
+                      {CALENDAR_WEEKDAYS.map((wd) => (
+                        <div key={wd} className="ht-cal-weekday">{wd}</div>
+                      ))}
+                    </div>
+                    <div className="ht-cal-days-grid" role="listbox" aria-label={`Dates of ${formatMonthLabel(safeTempMonth)}`}>
+                      {Array.from({ length: firstWeekday }).map((_, idx) => (
+                        <div key={`empty-${idx}`} aria-hidden="true" />
+                      ))}
+                      {Array.from({ length: daysInMonth }).map((_, idx) => {
+                        const dayNum = idx + 1;
+                        const ymd = buildDateStr(pickerYear, pickerMonthNumVal, dayNum);
+                        const isSelected = safeTempDate === ymd;
+                        const isToday = realTodayYmd === ymd;
+                        return (
+                          <button
+                            key={ymd}
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            className={`ht-cal-day-btn ${isSelected ? 'is-selected' : ''} ${isToday ? 'is-current' : ''}`}
+                            onClick={() => setTempPickerDate(ymd)}
+                          >
+                            <span>{dayNum}</span>
+                            {isToday && <span className="ht-cal-day-sub">Today</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                ) : (
+                  <div className="ht-cal-grid" role="listbox" aria-label={`Months of ${pickerYear}`}>
+                    {CALENDAR_MONTHS.map((m) => {
+                      const ym = `${pickerYear}-${m.num}`;
+                      const isSelected = safeTempMonth === ym;
+                      const isCurrent = realNowYm === ym;
+                      const unpaidRec = rentRecords.find((r) => r.rentMonth === ym);
+                      return (
+                        <button
+                          key={ym}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          className={`ht-cal-month-btn ${isSelected ? 'is-selected' : ''} ${isCurrent ? 'is-current' : ''}`}
+                          onClick={() => {
+                            setTempPickerDate(buildDateStr(pickerYear, Number(m.num), pickerDayVal));
+                            setPickerViewMode('days');
+                          }}
+                        >
+                          <span>{m.short}</span>
+                          {unpaidRec ? (
+                            <span className="ht-cal-month-due">
+                              ₹{Number(unpaidRec.outstandingAmount || 0).toLocaleString('en-IN')}
+                            </span>
+                          ) : (
+                            <span className="ht-cal-month-sub">{isCurrent ? 'Current' : m.num}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <div className="ht-cal-actions">
                   <button
@@ -742,11 +938,11 @@ const AdminPayments: React.FC = () => {
                     type="button"
                     className="ht-cal-apply-btn"
                     onClick={() => {
-                      applyMonthSelection(safeTemp, cashResidentId, rentRecords, cashPlanType);
+                      applyDateSelection(safeTempDate, cashResidentId, rentRecords, cashPlanType);
                       setMonthPickerOpen(false);
                     }}
                   >
-                    Apply {formatMonthLabel(safeTemp)}
+                    Apply {formatDateLabel(safeTempDate, true)}
                   </button>
                 </div>
               </div>
