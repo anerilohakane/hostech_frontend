@@ -2,13 +2,15 @@ import React, { useEffect, useState } from 'react';
 import {
   IonPage, IonHeader, IonToolbar, IonTitle, IonContent, IonButton, IonIcon,
   IonCard, IonCardContent, IonRefresher, IonRefresherContent, IonButtons,
+  useIonViewWillEnter,
 } from '@ionic/react';
 import {
-  cardOutline, documentTextOutline, chatbubbleEllipsesOutline, notificationsOutline,
+  cardOutline, documentTextOutline, chatbubbleEllipsesOutline,
   logOutOutline, homeOutline, shieldCheckmarkOutline, calendarOutline, arrowForwardOutline,
-  wifiOutline, restaurantOutline, flashOutline, eyeOutline,
+  wifiOutline, restaurantOutline, flashOutline, eyeOutline, moonOutline,
 } from 'ionicons/icons';
-import { rentService, paymentService, authService } from '../../services';
+import { rentService, paymentService, authService, notificationService } from '../../services';
+import NotificationBellButton from '../../components/NotificationBellButton';
 import { BACKEND_ORIGIN } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useHistory } from 'react-router-dom';
@@ -19,18 +21,23 @@ const ResidentDashboard: React.FC = () => {
   const [profile, setProfile] = useState<any>(null);
   const [currentRent, setCurrentRent] = useState<any>(null);
   const [recentReceipt, setRecentReceipt] = useState<any>(null);
+  const [unreadNotifications, setUnreadNotifications] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const { user, logout } = useAuth();
   const history = useHistory();
 
   const loadData = async () => {
     try {
-      const [meRes, rentRes, receiptsRes] = await Promise.all([
-        authService.getMe(), rentService.getRentRecords(), paymentService.getReceipts(),
+      const [meRes, rentRes, receiptsRes, notifRes] = await Promise.all([
+        authService.getMe(),
+        rentService.getRentRecords(),
+        paymentService.getReceipts(),
+        notificationService.getAll().catch(() => null),
       ]);
       setProfile(meRes.residentProfile);
       if (rentRes?.length) setCurrentRent(pickCurrentRentRecord(rentRes));
       if (receiptsRes?.length) setRecentReceipt(receiptsRes[0]);
+      if (notifRes) setUnreadNotifications(Number(notifRes.unreadCount || 0));
     } catch (error) {
       console.error(error);
     } finally {
@@ -39,6 +46,15 @@ const ResidentDashboard: React.FC = () => {
   };
 
   useEffect(() => { loadData(); }, []);
+
+  useIonViewWillEnter(() => {
+    notificationService
+      .getAll()
+      .then((res) => {
+        if (res) setUnreadNotifications(Number(res.unreadCount || 0));
+      })
+      .catch(() => {});
+  });
   const doRefresh = async (event: CustomEvent) => { await loadData(); event.detail.complete(); };
   const outstanding = currentRent?.outstandingAmount ?? 0;
   const isUpcoming = currentRent?.status === 'Upcoming';
@@ -63,7 +79,10 @@ const ResidentDashboard: React.FC = () => {
             <div className="brand-wordmark"><strong>Host<span>Tech</span></strong></div>
           </div>
           <IonButtons slot="end">
-            <IonButton fill="clear" onClick={() => history.push('/resident/notifications')} aria-label="Notifications"><IonIcon icon={notificationsOutline} slot="icon-only" /></IonButton>
+            <NotificationBellButton
+              count={unreadNotifications}
+              onClick={() => history.push('/resident/notifications')}
+            />
             <IonButton fill="clear" onClick={() => { logout(); history.replace('/login'); }} aria-label="Log out"><IonIcon icon={logOutOutline} slot="icon-only" /></IonButton>
           </IonButtons>
         </IonToolbar>
@@ -206,6 +225,7 @@ const ResidentDashboard: React.FC = () => {
             <div className="resident-section-title"><div><span className="section-kicker">AT YOUR FINGERTIPS</span><h2>Quick services</h2></div><span>Available anytime</span></div>
             <div className="resident-service-grid">
               <button className="resident-service" onClick={() => history.push('/resident/history')}><span className="service-icon service-teal"><IonIcon icon={documentTextOutline} /></span><strong>Receipts</strong><small>Payments & history</small></button>
+              <button className="resident-service" onClick={() => history.push('/resident/attendance')}><span className="service-icon service-teal"><IonIcon icon={moonOutline} /></span><strong>My Attendance</strong><small>Nightly roll & requests</small></button>
               <button className="resident-service" onClick={() => history.push('/resident/complaints')}><span className="service-icon service-clay"><IonIcon icon={chatbubbleEllipsesOutline} /></span><strong>Get help</strong><small>Requests & complaints</small></button>
               <button className="resident-service" onClick={() => history.push('/resident/documents')}><span className="service-icon service-sage"><IonIcon icon={shieldCheckmarkOutline} /></span><strong>Documents</strong><small>Agreements & KYC</small></button>
               <button className="resident-service" onClick={() => history.push('/resident/profile')}><span className="service-icon service-sand"><IonIcon icon={homeOutline} /></span><strong>My room</strong><small>Stay & profile details</small></button>

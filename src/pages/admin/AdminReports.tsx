@@ -16,6 +16,8 @@ import {
   IonSelectOption,
   IonToast,
   IonLoading,
+  IonButtons,
+  IonBackButton,
 } from '@ionic/react';
 import {
   downloadOutline,
@@ -125,6 +127,9 @@ const AdminReports: React.FC = () => {
     <IonPage>
       <IonHeader>
         <IonToolbar>
+          <IonButtons slot="start">
+            <IonBackButton defaultHref="/admin/dashboard" />
+          </IonButtons>
           <IonTitle>Reports & Operations</IonTitle>
         </IonToolbar>
       </IonHeader>

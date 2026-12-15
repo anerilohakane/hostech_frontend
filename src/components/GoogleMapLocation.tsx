@@ -1032,6 +1032,7 @@ export const GoogleMapPreviewCard: React.FC<GoogleMapPreviewCardProps> = ({
               fontSize: '12px',
               fontWeight: 700,
               textDecoration: 'none',
+
             }}
           >
             <IonIcon icon={navigateOutline} style={{ fontSize: '15px' }} />

@@ -9,8 +9,6 @@ import {
   IonCardContent,
   IonButton,
   IonIcon,
-  IonBadge,
-  IonList,
   IonItem,
   IonLabel,
   IonModal,
@@ -23,9 +21,10 @@ import {
   IonLoading,
   useIonViewWillEnter,
 } from '@ionic/react';
-import { addOutline, businessOutline, eyeOutline, eyeOffOutline, mailOutline, lockClosedOutline, documentAttachOutline, cloudUploadOutline, checkmarkCircleOutline, closeOutline, closeCircleOutline, copyOutline } from 'ionicons/icons';
+import { addOutline, arrowForwardOutline, bedOutline, businessOutline, callOutline, cashOutline, eyeOutline, eyeOffOutline, mailOutline, lockClosedOutline, documentAttachOutline, cloudUploadOutline, checkmarkCircleOutline, closeOutline, closeCircleOutline, copyOutline } from 'ionicons/icons';
 import { residentService, propertyService, roomService, settingsService } from '../../services';
 import { useHistory } from 'react-router-dom';
+import './AdminResidents.css';
 
 const AdminResidents: React.FC = () => {
   const [residents, setResidents] = useState<any[]>([]);
@@ -363,8 +362,8 @@ const AdminResidents: React.FC = () => {
           style={{ padding: 0, marginBottom: '12px' }}
         />
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-          <span style={{ fontSize: '13px', color: '#64748b' }}>
+        <div className="residents-summary-bar">
+          <span className="residents-summary-count">
             Active Residents: <strong>{residents.length}</strong>
           </span>
           <IonButton size="small" color="primary" onClick={openRegisterModal}>
@@ -377,7 +376,7 @@ const AdminResidents: React.FC = () => {
         {rooms.length === 0 && (
           <IonCard style={{ margin: '0 0 16px 0', border: '1px solid #fed7aa', background: '#fff7ed' }}>
             <IonCardContent style={{ padding: '16px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
                 <div>
                   <h4 style={{ margin: '0 0 4px 0', fontWeight: '800', color: '#9a3412', fontSize: '14px' }}>
                     No Rooms Created Yet
@@ -394,74 +393,121 @@ const AdminResidents: React.FC = () => {
           </IonCard>
         )}
 
-        <IonList lines="none" style={{ borderRadius: '16px', overflow: 'hidden', background: 'transparent' }}>
-          {residents.map((r) => (
-            <IonItem
-              key={r._id}
-              button
-              onClick={() => history.push(`/admin/residents/${r._id}`)}
-              style={{
-                '--padding-top': '12px',
-                '--padding-bottom': '12px',
-                '--padding-start': '14px',
-                '--padding-end': '14px',
-                background: '#ffffff',
-                marginBottom: '10px',
-                borderRadius: '16px',
-                border: '1px solid #ece8df',
-                boxShadow: '0 2px 8px rgba(46, 58, 57, 0.05)',
-              }}
-            >
-              <IonLabel>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <h3 style={{ fontWeight: '800', fontSize: '16px', color: 'var(--ht-text, #303b3c)' }}>{r.fullName}</h3>
-                  <IonBadge color={r.status === 'Active' ? 'success' : r.status === 'Notice Period' ? 'warning' : 'medium'}>
-                    {r.status}
-                  </IonBadge>
-                  <span
-                    style={{
-                      background: (r.paymentPlan || 'monthly') === 'yearly' ? '#fef3c7' : (r.paymentPlan === 'quarterly') ? '#ccfbf1' : '#f1f5f9',
-                      color: (r.paymentPlan || 'monthly') === 'yearly' ? '#92400e' : (r.paymentPlan === 'quarterly') ? '#0f766e' : '#475569',
-                      fontSize: '10px',
-                      fontWeight: 800,
-                      padding: '2px 8px',
-                      borderRadius: '6px',
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    {(r.paymentPlan || 'monthly')} Plan
-                  </span>
-                </div>
-                <p style={{ color: '#64748b', fontSize: '13px', marginTop: '3px' }}>
-                  {r.propertyId?.name || 'PG'} • Room: <strong style={{ color: 'var(--ht-text, #303b3c)' }}>{r.roomId?.roomNumber || 'N/A'}</strong> ({r.occupancyType || 'Single'})
-                </p>
-                <p style={{ color: '#64748b', fontSize: '12px', marginTop: '2px' }}>
-                  Phone: {r.phone} • Custom Rent: <strong style={{ color: 'var(--ht-primary, #326d75)' }}>₹{r.monthlyRent?.toLocaleString('en-IN')}/mo</strong>
-                </p>
-                <span style={{ fontSize: '11px', color: 'var(--ht-primary, #326d75)', fontWeight: 700, display: 'inline-block', marginTop: '4px' }}>
-                  Click to view full profile & docs →
-                </span>
-              </IonLabel>
+        <div className="residents-grid">
+          {residents.map((r) => {
+            const plan = (r.paymentPlan || 'monthly').toLowerCase();
+            const statusClass =
+              r.status === 'Active'
+                ? 'resident-status-pill--active'
+                : r.status === 'Notice Period'
+                ? 'resident-status-pill--notice'
+                : 'resident-status-pill--vacated';
+            const planClass =
+              plan === 'yearly'
+                ? 'resident-plan-pill--yearly'
+                : plan === 'quarterly'
+                ? 'resident-plan-pill--quarterly'
+                : 'resident-plan-pill--monthly';
+            const initials = String(r.fullName || 'R')
+              .split(' ')
+              .map((n: string) => n[0])
+              .join('')
+              .slice(0, 2)
+              .toUpperCase();
 
-              <div slot="end" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                {r.status !== 'Vacated' && (
-                  <IonButton
-                    size="small"
-                    fill="outline"
-                    color="danger"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedResidentForCheckout(r);
-                      setCheckoutModalOpen(true);
-                    }}
-                  >
-                    Checkout
-                  </IonButton>
-                )}
-              </div>
-            </IonItem>
-          ))}
-        </IonList>
+            return (
+              <article
+                key={r._id}
+                className="resident-card"
+                onClick={() => history.push(`/admin/residents/${r._id}`)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    history.push(`/admin/residents/${r._id}`);
+                  }
+                }}
+              >
+                <div className="resident-card__header">
+                  <div className="resident-card__avatar">
+                    {r.profileImage ? (
+                      <img src={r.profileImage} alt={r.fullName} />
+                    ) : (
+                      initials
+                    )}
+                  </div>
+
+                  <div className="resident-card__identity">
+                    <div className="resident-card__title-row">
+                      <h3 className="resident-card__name">{r.fullName}</h3>
+                      <div className="resident-card__badges">
+                        <span className={`resident-status-pill ${statusClass}`}>
+                          {r.status || 'Active'}
+                        </span>
+                        <span className={`resident-plan-pill ${planClass}`}>
+                          {plan} plan
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="resident-card__location">
+                      <IonIcon icon={bedOutline} style={{ fontSize: '14px', color: '#326d75', flexShrink: 0 }} />
+                      <span>{r.propertyId?.name || 'PG'}</span>
+                      <span>•</span>
+                      <span>
+                        Room <strong>{r.roomId?.roomNumber || 'N/A'}</strong> ({r.occupancyType || 'Single'})
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="resident-card__meta-grid">
+                  <div className="resident-card__meta-item">
+                    <span className="resident-card__meta-label">
+                      <IonIcon icon={callOutline} style={{ fontSize: '11px' }} />
+                      Phone
+                    </span>
+                    <span className="resident-card__meta-value">{r.phone || 'Not set'}</span>
+                  </div>
+
+                  <div className="resident-card__meta-item">
+                    <span className="resident-card__meta-label">
+                      <IonIcon icon={cashOutline} style={{ fontSize: '11px' }} />
+                      Monthly Rent
+                    </span>
+                    <span className="resident-card__meta-value resident-card__meta-value--rent">
+                      ₹{Number(r.monthlyRent || 0).toLocaleString('en-IN')}/mo
+                    </span>
+                  </div>
+                </div>
+
+                <div className="resident-card__footer">
+                  <span className="resident-card__view-link">
+                    View full profile & docs
+                    <IonIcon icon={arrowForwardOutline} style={{ fontSize: '13px' }} />
+                  </span>
+
+                  {r.status !== 'Vacated' && (
+                    <IonButton
+                      size="small"
+                      fill="outline"
+                      color="danger"
+                      className="resident-card__checkout-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedResidentForCheckout(r);
+                        setCheckoutModalOpen(true);
+                      }}
+                    >
+                      Checkout
+                    </IonButton>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
 
         {residents.length === 0 && (
           <div style={{ textAlign: 'center', padding: '40px 20px', color: '#94a3b8' }}>

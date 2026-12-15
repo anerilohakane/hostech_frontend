@@ -47,8 +47,17 @@ export const authService = {
     companyOrCollege?: string;
     emergencyContactName?: string;
     emergencyContactNumber?: string;
+    attendanceNotificationConsent?: boolean;
   }) => {
     const res = await apiClient.put('/auth/profile', data);
+    return res.data;
+  },
+  uploadProfilePhoto: async (imageBase64: string, fileName?: string) => {
+    const res = await apiClient.post('/auth/profile-photo', { imageBase64, fileName });
+    return res.data;
+  },
+  removeProfilePhoto: async () => {
+    const res = await apiClient.delete('/auth/profile-photo');
     return res.data;
   },
 };
@@ -491,6 +500,159 @@ export const subscriptionService = {
     reason?: string;
   }) => {
     const res = await apiClient.post('/razorpay/subscription/renew/cancel-order', data);
+    return res.data;
+  },
+};
+
+export const attendanceService = {
+  getSettings: async (propertyId?: string) => {
+    const res = await apiClient.get('/attendance/settings', { params: { propertyId } });
+    return res.data;
+  },
+  saveSettings: async (data: {
+    propertyId?: string;
+    enabled?: boolean;
+    openingTime?: string;
+    deadlineTime?: string;
+    timezone?: string;
+    reminderEnabled?: boolean;
+    reminderBeforeMinutes?: number;
+    parentNotificationsEnabled?: boolean;
+    notificationChannel?: 'SMS' | 'WHATSAPP' | 'BOTH';
+    autoFinalizeEnabled?: boolean;
+  }) => {
+    const res = await apiClient.post('/attendance/settings', data);
+    return res.data;
+  },
+  getSession: async (params?: {
+    propertyId?: string;
+    date?: string;
+    floor?: string;
+    roomId?: string;
+    status?: string;
+  }) => {
+    const res = await apiClient.get('/attendance/session', { params });
+    return res.data;
+  },
+  markAttendance: async (data: {
+    tenantId: string;
+    propertyId?: string;
+    attendanceDate?: string;
+    status: 'Present' | 'Absent' | 'On Leave' | 'Late Return' | 'Not Marked';
+    remarks?: string;
+    isCorrection?: boolean;
+    leaveDetails?: {
+      reason?: string;
+      startDate?: string;
+      expectedReturnDate?: string;
+      approvalStatus?: 'Pending' | 'Approved' | 'Rejected';
+    };
+    lateReturnDetails?: {
+      returnedAt?: string;
+      remarks?: string;
+    };
+  }) => {
+    const res = await apiClient.post('/attendance/mark', data);
+    return res.data;
+  },
+  bulkMarkAttendance: async (data: {
+    propertyId?: string;
+    attendanceDate?: string;
+    tenantIds: string[];
+    status: 'Present' | 'Absent' | 'Not Marked';
+    remarks?: string;
+    confirmed: boolean;
+  }) => {
+    const res = await apiClient.post('/attendance/bulk-mark', data);
+    return res.data;
+  },
+  finalizeSession: async (data: {
+    propertyId?: string;
+    attendanceDate?: string;
+    allowUnmarkedException?: boolean;
+    finalizationNotes?: string;
+  }) => {
+    const res = await apiClient.post('/attendance/finalize', data);
+    return res.data;
+  },
+  retryNotification: async (logId: string) => {
+    const res = await apiClient.post('/attendance/notifications/retry', { logId });
+    return res.data;
+  },
+  getHistory: async (params?: {
+    propertyId?: string;
+    tenantId?: string;
+    status?: string;
+    month?: string;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const res = await apiClient.get('/attendance/history', { params });
+    return res.data;
+  },
+  getReport: async (params?: {
+    reportType?: string;
+    propertyId?: string;
+    date?: string;
+    month?: string;
+    tenantId?: string;
+  }) => {
+    const res = await apiClient.get('/attendance/report', { params });
+    return res.data;
+  },
+  downloadReportExcel: async (params?: {
+    reportType?: string;
+    propertyId?: string;
+    date?: string;
+    month?: string;
+  }) => {
+    const res = await apiClient.get('/attendance/report', {
+      params: { ...params, format: 'excel' },
+      responseType: 'blob',
+    });
+    const blob = new Blob([res.data], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Night_Attendance_${params?.reportType || 'daily'}_${params?.date || params?.month || 'Report'}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  },
+  getCorrectionRequests: async (params?: { propertyId?: string; status?: string }) => {
+    const res = await apiClient.get('/attendance/correction-requests', { params });
+    return res.data.requests;
+  },
+  reviewCorrectionRequest: async (data: {
+    requestId: string;
+    action: 'approve' | 'reject';
+    reviewRemarks?: string;
+  }) => {
+    const res = await apiClient.post('/attendance/correction-review', data);
+    return res.data;
+  },
+  // Tenant read-only & correction request APIs
+  getMyAttendance: async (params?: {
+    month?: string;
+    startDate?: string;
+    endDate?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const res = await apiClient.get('/attendance/my-history', { params });
+    return res.data;
+  },
+  submitCorrectionRequest: async (data: {
+    attendanceId: string;
+    requestedStatus: 'Present' | 'On Leave' | 'Late Return';
+    reason: string;
+  }) => {
+    const res = await apiClient.post('/attendance/correction-request', data);
     return res.data;
   },
 };

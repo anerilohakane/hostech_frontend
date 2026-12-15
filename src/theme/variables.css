@@ -362,6 +362,23 @@ ion-tab-button.tab-selected ion-label {
 }
 ion-tabs ion-router-outlet { background: var(--ht-bg); }
 
+@media (max-width: 430px) {
+  ion-tab-button {
+    --padding-start: 2px;
+    --padding-end: 2px;
+  }
+  ion-tab-button::part(native) {
+    padding: 4px 2px;
+  }
+  ion-tab-button ion-icon {
+    font-size: 20px !important;
+  }
+  ion-tab-button ion-label {
+    font-size: 10px !important;
+    letter-spacing: 0em;
+  }
+}
+
 @media (max-width: 360px) {
   ion-tab-bar {
     min-height: 58px;
@@ -369,11 +386,25 @@ ion-tabs ion-router-outlet { background: var(--ht-bg); }
     padding: 4px 2px calc(var(--ion-safe-area-bottom, env(safe-area-inset-bottom, 0px)) + 4px);
   }
   ion-tab-button ion-icon {
-    font-size: 20px !important;
+    font-size: 19px !important;
   }
   ion-tab-button ion-label {
-    font-size: 10px !important;
+    font-size: 9.5px !important;
+    letter-spacing: -0.01em;
   }
+}
+
+/* Hide scrollbars globally across Ionic content while preserving scroll behavior */
+ion-content::part(scroll),
+*::-webkit-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+ion-content::part(scroll)::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* Sheets and dialogs use the same soft white surface and emerald accents. */

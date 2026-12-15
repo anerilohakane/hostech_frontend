@@ -17,6 +17,8 @@ import {
   IonSegmentButton,
   IonRefresher,
   IonRefresherContent,
+  IonButtons,
+  IonBackButton,
 } from '@ionic/react';
 import { downloadOutline, checkmarkCircleOutline, timeOutline, alertCircleOutline } from 'ionicons/icons';
 import { rentService, paymentService } from '../../services';
@@ -55,6 +57,9 @@ const ResidentPayments: React.FC = () => {
     <IonPage>
       <IonHeader>
         <IonToolbar>
+          <IonButtons slot="start">
+            <IonBackButton defaultHref="/resident/dashboard" />
+          </IonButtons>
           <IonTitle>Payment Records</IonTitle>
         </IonToolbar>
         <IonSegment value={tab} onIonChange={(e) => setTab(e.detail.value as any)}>

@@ -24,6 +24,7 @@ import {
   IonModal,
   IonInput,
   IonToast,
+  useIonViewWillEnter,
 } from '@ionic/react';
 import {
   callOutline,
@@ -64,12 +65,17 @@ const ResidentDetail: React.FC = () => {
   const [depositRef, setDepositRef] = useState('');
   const [recordingDeposit, setRecordingDeposit] = useState(false);
   const [updatingPlan, setUpdatingPlan] = useState(false);
+  const [photoPreviewOpen, setPhotoPreviewOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const history = useHistory();
 
   useEffect(() => {
     loadResident();
   }, [id]);
+
+  useIonViewWillEnter(() => {
+    loadResident();
+  });
 
   const loadResident = async () => {
     try {
@@ -93,6 +99,22 @@ const ResidentDetail: React.FC = () => {
       setToastMessage(err?.response?.data?.error || 'Failed to update billing plan.');
     } finally {
       setUpdatingPlan(false);
+    }
+  };
+
+  const handleToggleEmergencyFlags = async (field: 'emergencyContactVerified' | 'attendanceNotificationConsent') => {
+    if (!resident) return;
+    try {
+      const nextVal = !resident[field];
+      await residentService.update(id, { [field]: nextVal });
+      setToastMessage(
+        field === 'emergencyContactVerified'
+          ? `Emergency contact marked as ${nextVal ? 'Verified' : 'Unverified'}.`
+          : `Parent attendance notification consent ${nextVal ? 'recorded' : 'revoked'}.`
+      );
+      await loadResident();
+    } catch (err: any) {
+      setToastMessage(err?.response?.data?.error || 'Failed to update contact verification status.');
     }
   };
 
@@ -200,45 +222,82 @@ const ResidentDetail: React.FC = () => {
             boxShadow: '0 8px 24px rgba(50, 109, 117, 0.25)',
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-            <div>
-              <span
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+              <div
+                onClick={() => resident.profileImage && setPhotoPreviewOpen(true)}
                 style={{
-                  background: resident.status === 'Active' ? '#22c55e' : '#f59e0b',
-                  color: '#ffffff',
-                  WebkitTextFillColor: '#ffffff',
-                  fontSize: '11px',
+                  width: '64px',
+                  height: '64px',
+                  borderRadius: '50%',
+                  background: 'rgba(255, 255, 255, 0.16)',
+                  border: '2px solid rgba(255, 255, 255, 0.6)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '22px',
                   fontWeight: 800,
-                  padding: '4px 12px',
-                  borderRadius: '9999px',
-                  textTransform: 'uppercase',
-                  display: 'inline-block',
-                }}
-              >
-                {resident.status}
-              </span>
-              <h1
-                style={{
-                  fontSize: '24px',
-                  fontWeight: '800',
-                  margin: '8px 0 2px 0',
-                  letterSpacing: '-0.02em',
                   color: '#ffffff',
-                  WebkitTextFillColor: '#ffffff',
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                  cursor: resident.profileImage ? 'pointer' : 'default',
                 }}
+                title={resident.profileImage ? 'Tap to view photo' : 'No photo uploaded by tenant'}
               >
-                {resident.fullName}
-              </h1>
-              <p
-                style={{
-                  margin: 0,
-                  fontSize: '13px',
-                  color: 'rgba(255, 255, 255, 0.85)',
-                  WebkitTextFillColor: 'rgba(255, 255, 255, 0.85)',
-                }}
-              >
+                {resident.profileImage ? (
+                  <img
+                    src={resident.profileImage}
+                    alt={resident.fullName}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  String(resident.fullName || 'R')
+                    .split(' ')
+                    .map((n: string) => n[0])
+                    .join('')
+                    .slice(0, 2)
+                    .toUpperCase()
+                )}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <span
+                  style={{
+                    background: resident.status === 'Active' ? '#22c55e' : '#f59e0b',
+                    color: '#ffffff',
+                    WebkitTextFillColor: '#ffffff',
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    padding: '4px 12px',
+                    borderRadius: '9999px',
+                    textTransform: 'uppercase',
+                    display: 'inline-block',
+                  }}
+                >
+                  {resident.status}
+                </span>
+                <h1
+                  style={{
+                    fontSize: '22px',
+                    fontWeight: '800',
+                    margin: '8px 0 2px 0',
+                    letterSpacing: '-0.02em',
+                    color: '#ffffff',
+                    WebkitTextFillColor: '#ffffff',
+                  }}
+                >
+                  {resident.fullName}
+                </h1>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: '13px',
+                    color: 'rgba(255, 255, 255, 0.85)',
+                    WebkitTextFillColor: 'rgba(255, 255, 255, 0.85)',
+                  }}
+                >
                 {resident.propertyId?.name} • Room <strong>{resident.roomId?.roomNumber}</strong> ({resident.occupancyType})
               </p>
+              </div>
             </div>
           </div>
 
@@ -397,6 +456,24 @@ const ResidentDetail: React.FC = () => {
                   <div>
                     <div style={{ fontSize: '11px', color: '#818b89' }}>EMERGENCY PHONE NUMBER</div>
                     <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ht-text, #303b3c)' }}>{resident.emergencyContactNumber}</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
+                      <IonButton
+                        size="small"
+                        fill={resident.emergencyContactVerified ? 'solid' : 'outline'}
+                        color={resident.emergencyContactVerified ? 'success' : 'warning'}
+                        onClick={() => handleToggleEmergencyFlags('emergencyContactVerified')}
+                      >
+                        {resident.emergencyContactVerified ? '✓ Contact Verified' : 'Verify Contact'}
+                      </IonButton>
+                      <IonButton
+                        size="small"
+                        fill={resident.attendanceNotificationConsent ? 'solid' : 'outline'}
+                        color={resident.attendanceNotificationConsent ? 'primary' : 'medium'}
+                        onClick={() => handleToggleEmergencyFlags('attendanceNotificationConsent')}
+                      >
+                        {resident.attendanceNotificationConsent ? '✓ Alert Consent Recorded' : 'Record Alert Consent'}
+                      </IonButton>
+                    </div>
                   </div>
                   <div>
                     <div style={{ fontSize: '11px', color: '#818b89' }}>GENDER</div>
@@ -806,6 +883,34 @@ const ResidentDetail: React.FC = () => {
                 {recordingDeposit ? 'Recording Payment...' : 'Confirm Deposit Payment'}
               </IonButton>
             </form>
+          </IonContent>
+        </IonModal>
+
+        {/* Full Photo Preview Modal */}
+        <IonModal isOpen={photoPreviewOpen} onDidDismiss={() => setPhotoPreviewOpen(false)}>
+          <IonHeader>
+            <IonToolbar>
+              <IonTitle>{resident.fullName} — Profile Photo</IonTitle>
+              <IonButtons slot="end">
+                <IonButton onClick={() => setPhotoPreviewOpen(false)} style={{ color: '#ffffff', fontWeight: 800 }}>
+                  <IonIcon icon={closeOutline} slot="start" style={{ fontSize: '20px' }} />
+                  Close
+                </IonButton>
+              </IonButtons>
+            </IonToolbar>
+          </IonHeader>
+          <IonContent className="ion-padding">
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+              {resident.profileImage ? (
+                <img
+                  src={resident.profileImage}
+                  alt={resident.fullName}
+                  style={{ maxWidth: '100%', maxHeight: '75vh', borderRadius: '18px', objectFit: 'contain' }}
+                />
+              ) : (
+                <p>No profile photo uploaded.</p>
+              )}
+            </div>
           </IonContent>
         </IonModal>
 

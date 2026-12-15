@@ -21,6 +21,7 @@ import {
   IonSegment,
   IonSegmentButton,
   IonButtons,
+  IonBackButton,
 } from '@ionic/react';
 import { checkmarkDoneOutline, timeOutline, alertCircleOutline, closeOutline } from 'ionicons/icons';
 import { complaintService } from '../../services';
@@ -68,6 +69,9 @@ const AdminComplaints: React.FC = () => {
     <IonPage>
       <IonHeader>
         <IonToolbar>
+          <IonButtons slot="start">
+            <IonBackButton defaultHref="/admin/dashboard" />
+          </IonButtons>
           <IonTitle>Complaints Management</IonTitle>
         </IonToolbar>
         <IonSegment value={statusFilter} onIonChange={(e) => setStatusFilter(e.detail.value as any)}>

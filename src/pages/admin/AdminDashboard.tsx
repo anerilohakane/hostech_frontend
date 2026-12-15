@@ -2,13 +2,15 @@ import React, { useEffect, useState } from 'react';
 import {
   IonPage, IonHeader, IonToolbar, IonTitle, IonContent, IonRefresher,
   IonRefresherContent, IonButton, IonIcon, IonCard, IonCardContent,
-  IonSelect, IonSelectOption, IonButtons,
+  IonSelect, IonSelectOption, IonButtons, useIonViewWillEnter,
 } from '@ionic/react';
 import {
-  bedOutline, peopleOutline, cashOutline, alertCircleOutline,
-  logOutOutline, checkmarkCircleOutline, arrowForwardOutline, walletOutline,
+  bedOutline, logOutOutline, cashOutline, alertCircleOutline,
+  checkmarkCircleOutline, arrowForwardOutline, walletOutline,
+  moonOutline, chatbubbleEllipsesOutline, barChartOutline,
 } from 'ionicons/icons';
-import { reportService, propertyService, subscriptionService } from '../../services';
+import NotificationBellButton from '../../components/NotificationBellButton';
+import { reportService, propertyService, subscriptionService, notificationService } from '../../services';
 import { useAuth } from '../../context/AuthContext';
 import { useHistory } from 'react-router-dom';
 import './AdminDashboard.css';
@@ -19,6 +21,7 @@ const AdminDashboard: React.FC = () => {
   const { user, logout } = useAuth();
   const [selectedProperty, setSelectedProperty] = useState<string>(user?.propertyId || '');
   const [subscription, setSubscription] = useState<any>(null);
+  const [unreadNotifications, setUnreadNotifications] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const history = useHistory();
 
@@ -38,12 +41,14 @@ const AdminDashboard: React.FC = () => {
         setSelectedProperty(activePropertyId);
       }
 
-      const [statsRes, subRes] = await Promise.all([
+      const [statsRes, subRes, notifRes] = await Promise.all([
         reportService.getDashboardStats(activePropertyId || undefined),
         subscriptionService.getMySubscription().catch(() => null),
+        notificationService.getAll().catch(() => null),
       ]);
       setStats(statsRes);
       if (subRes?.subscription) setSubscription(subRes.subscription);
+      if (notifRes) setUnreadNotifications(Number(notifRes.unreadCount || 0));
     } catch (err) {
       console.error(err);
     } finally {
@@ -54,6 +59,15 @@ const AdminDashboard: React.FC = () => {
   useEffect(() => {
     void loadData(selectedProperty || undefined);
   }, [selectedProperty]);
+
+  useIonViewWillEnter(() => {
+    notificationService
+      .getAll()
+      .then((res) => {
+        if (res) setUnreadNotifications(Number(res.unreadCount || 0));
+      })
+      .catch(() => {});
+  });
   const doRefresh = async (event: CustomEvent) => {
     await loadData(selectedProperty || undefined);
     event.detail.complete();
@@ -71,9 +85,10 @@ const AdminDashboard: React.FC = () => {
             <div className="brand-wordmark"><strong>Host<span>Tech</span></strong></div>
           </div>
           <IonButtons slot="end">
-            <IonButton fill="clear" onClick={() => history.push('/admin/profile')} aria-label="My profile">
-              <IonIcon icon={peopleOutline} slot="icon-only" />
-            </IonButton>
+            <NotificationBellButton
+              count={unreadNotifications}
+              onClick={() => history.push('/admin/notifications')}
+            />
             <IonButton fill="clear" onClick={() => { logout(); history.replace('/login'); }} aria-label="Log out">
               <IonIcon icon={logOutOutline} slot="icon-only" />
             </IonButton>
@@ -205,6 +220,85 @@ const AdminDashboard: React.FC = () => {
           <section className="quick-actions">
             <IonButton expand="block" onClick={() => history.push('/admin/residents')}>+ Add a resident</IonButton>
             <IonButton expand="block" fill="outline" onClick={() => history.push('/admin/payments')}>Review payments <span className="action-count">{cards.pendingPaymentVerification ?? 0}</span></IonButton>
+          </section>
+
+          <section className="dashboard-section" style={{ marginTop: '14px' }}>
+            <div className="section-heading" style={{ marginTop: '6px' }}>
+              <div>
+                <span className="eyebrow">OPERATIONS</span>
+                <h2>Quick Modules</h2>
+              </div>
+              <span className="period-label">Tap to open</span>
+            </div>
+
+            <div className="op-modules-stack">
+              <button
+                type="button"
+                className="op-action-btn op-action-btn--wide"
+                onClick={() => history.push('/admin/attendance')}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                  <span className="metric-icon mint" style={{ width: '40px', height: '40px', fontSize: '18px' }}>
+                    <IonIcon icon={moonOutline} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <strong style={{ display: 'block', fontSize: '14px', color: '#1e293b' }}>
+                      Night Attendance
+                    </strong>
+                    <span style={{ fontSize: '11.5px', color: '#64748b', display: 'block', marginTop: '2px' }}>
+                      Mark attendance, finalize rolls & parent alerts
+                    </span>
+                  </div>
+                </div>
+                <span className="op-action-arrow">
+                  Open <IonIcon icon={arrowForwardOutline} style={{ fontSize: '12px' }} />
+                </span>
+              </button>
+
+              <div className="op-modules-grid">
+                <button
+                  type="button"
+                  className="op-action-btn op-action-btn--tile"
+                  onClick={() => history.push('/admin/complaints')}
+                >
+                  <div className="op-action-btn__top">
+                    <span className="metric-icon coral" style={{ width: '36px', height: '36px', fontSize: '16px' }}>
+                      <IonIcon icon={chatbubbleEllipsesOutline} />
+                    </span>
+                    <span className="op-action-arrow">
+                      Open <IonIcon icon={arrowForwardOutline} style={{ fontSize: '11px' }} />
+                    </span>
+                  </div>
+                  <div>
+                    <strong style={{ display: 'block', fontSize: '13.5px', color: '#1e293b' }}>Issues</strong>
+                    <span style={{ fontSize: '11px', color: '#64748b', display: 'block', marginTop: '2px' }}>
+                      Resident complaints
+                    </span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  className="op-action-btn op-action-btn--tile"
+                  onClick={() => history.push('/admin/reports')}
+                >
+                  <div className="op-action-btn__top">
+                    <span className="metric-icon amber" style={{ width: '36px', height: '36px', fontSize: '16px' }}>
+                      <IonIcon icon={barChartOutline} />
+                    </span>
+                    <span className="op-action-arrow">
+                      Open <IonIcon icon={arrowForwardOutline} style={{ fontSize: '11px' }} />
+                    </span>
+                  </div>
+                  <div>
+                    <strong style={{ display: 'block', fontSize: '13.5px', color: '#1e293b' }}>Reports</strong>
+                    <span style={{ fontSize: '11px', color: '#64748b', display: 'block', marginTop: '2px' }}>
+                      Collections & audit
+                    </span>
+                  </div>
+                </button>
+              </div>
+            </div>
           </section>
 
           <section className="dashboard-section">

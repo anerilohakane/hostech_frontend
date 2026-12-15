@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   IonPage,
   IonHeader,
@@ -20,6 +20,7 @@ import {
   IonSelectOption,
   IonToast,
   IonButtons,
+  IonSpinner,
 } from '@ionic/react';
 import {
   personCircleOutline,
@@ -34,11 +35,14 @@ import {
   createOutline,
   briefcaseOutline,
   closeOutline,
+  cameraOutline,
+  trashOutline,
 } from 'ionicons/icons';
 import { useAuth } from '../../context/AuthContext';
 import { authService } from '../../services';
 import { GoogleMapPreviewCard } from '../../components/GoogleMapLocation';
 import { isValidPhone10 } from '../../utils/validation';
+import { compressImageFileToDataUri } from '../../utils/imageUpload';
 import { useHistory } from 'react-router-dom';
 
 const ResidentProfilePage: React.FC = () => {
@@ -46,7 +50,9 @@ const ResidentProfilePage: React.FC = () => {
   const [profile, setProfile] = useState<any>(null);
   const [showLogoutAlert, setShowLogoutAlert] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Edit form state
   const [editForm, setEditForm] = useState({
@@ -57,6 +63,7 @@ const ResidentProfilePage: React.FC = () => {
     companyOrCollege: '',
     emergencyContactName: '',
     emergencyContactNumber: '',
+    attendanceNotificationConsent: false,
     password: '',
   });
 
@@ -75,6 +82,7 @@ const ResidentProfilePage: React.FC = () => {
           companyOrCollege: res.residentProfile.companyOrCollege || '',
           emergencyContactName: res.residentProfile.emergencyContactName || '',
           emergencyContactNumber: res.residentProfile.emergencyContactNumber || '',
+          attendanceNotificationConsent: Boolean(res.residentProfile.attendanceNotificationConsent),
           password: '',
         });
       }
@@ -90,6 +98,41 @@ const ResidentProfilePage: React.FC = () => {
   const handleLogout = () => {
     logout();
     history.replace('/login');
+  };
+
+  const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadingPhoto(true);
+    try {
+      const compressedDataUri = await compressImageFileToDataUri(file, { maxDim: 512, quality: 0.82 });
+      const res = await authService.uploadProfilePhoto(compressedDataUri, file.name);
+      setProfile((prev: any) =>
+        prev ? { ...prev, profileImage: res?.profileImage || compressedDataUri } : prev
+      );
+      setToastMessage('Profile photo updated and visible to your PG owner!');
+      await refreshUser();
+    } catch (err: any) {
+      setToastMessage(err?.response?.data?.error || err?.message || 'Failed to upload profile photo.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    setUploadingPhoto(true);
+    try {
+      await authService.removeProfilePhoto();
+      setProfile((prev: any) => (prev ? { ...prev, profileImage: '' } : prev));
+      setToastMessage('Profile photo removed.');
+      await refreshUser();
+    } catch (err: any) {
+      setToastMessage(err?.response?.data?.error || 'Failed to remove profile photo.');
+    } finally {
+      setUploadingPhoto(false);
+    }
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -119,6 +162,7 @@ const ResidentProfilePage: React.FC = () => {
         companyOrCollege: editForm.companyOrCollege,
         emergencyContactName: editForm.emergencyContactName,
         emergencyContactNumber: editForm.emergencyContactNumber,
+        attendanceNotificationConsent: editForm.attendanceNotificationConsent,
         password: editForm.password ? editForm.password : undefined,
       });
       setToastMessage('Profile details updated successfully!');
@@ -148,21 +192,66 @@ const ResidentProfilePage: React.FC = () => {
         {/* Profile Header Card */}
         <IonCard style={{ margin: '0 0 16px 0', border: '1px solid rgba(255, 255, 255, 0.08)', textAlign: 'center' }}>
           <IonCardContent style={{ padding: '24px 16px' }}>
-            <div
-              style={{
-                width: '80px',
-                height: '80px',
-                borderRadius: '50%',
-                background: '#e0e7ff',
-                color: '#2563eb',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '44px',
-                marginBottom: '12px',
-              }}
-            >
-              <IonIcon icon={personCircleOutline} />
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={handlePhotoFileChange}
+            />
+            <div style={{ position: 'relative', display: 'inline-block', marginBottom: '12px' }}>
+              <div
+                onClick={() => !uploadingPhoto && photoInputRef.current?.click()}
+                style={{
+                  width: '92px',
+                  height: '92px',
+                  borderRadius: '50%',
+                  background: '#e6f2f1',
+                  color: '#326d75',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '44px',
+                  overflow: 'hidden',
+                  border: '3px solid #326d75',
+                  cursor: 'pointer',
+                }}
+              >
+                {uploadingPhoto ? (
+                  <IonSpinner name="crescent" />
+                ) : profile?.profileImage ? (
+                  <img
+                    src={profile.profileImage}
+                    alt={profile?.fullName || 'Profile'}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (
+                  <IonIcon icon={personCircleOutline} />
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label="Change profile photo"
+                disabled={uploadingPhoto}
+                onClick={() => photoInputRef.current?.click()}
+                style={{
+                  position: 'absolute',
+                  right: '-2px',
+                  bottom: '0px',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '50%',
+                  background: '#ffffff',
+                  color: '#326d75',
+                  border: '2px solid #326d75',
+                  display: 'grid',
+                  placeItems: 'center',
+                  cursor: 'pointer',
+                  fontSize: '16px',
+                }}
+              >
+                <IonIcon icon={cameraOutline} />
+              </button>
             </div>
             <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#ffffff', margin: '0 0 4px 0' }}>
               {profile?.fullName || user?.name || 'Resident'}
@@ -174,10 +263,31 @@ const ResidentProfilePage: React.FC = () => {
               {profile?.status || 'Active'}
             </IonBadge>
 
-            <div style={{ marginTop: '16px' }}>
+            <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <IonButton
+                size="small"
+                color="primary"
+                disabled={uploadingPhoto}
+                onClick={() => photoInputRef.current?.click()}
+              >
+                <IonIcon icon={cameraOutline} slot="start" />
+                {profile?.profileImage ? 'Change Photo' : 'Upload Photo'}
+              </IonButton>
+              {profile?.profileImage && (
+                <IonButton
+                  size="small"
+                  fill="outline"
+                  color="danger"
+                  disabled={uploadingPhoto}
+                  onClick={handleRemovePhoto}
+                >
+                  <IonIcon icon={trashOutline} slot="start" />
+                  Remove
+                </IonButton>
+              )}
               <IonButton size="small" fill="outline" onClick={() => setEditModalOpen(true)}>
                 <IonIcon icon={createOutline} slot="start" />
-                Edit Profile Info
+                Edit Info
               </IonButton>
             </div>
           </IonCardContent>
@@ -290,7 +400,10 @@ const ResidentProfilePage: React.FC = () => {
                 <IonLabel>
                   <p style={{ fontSize: '11px', color: '#64748b' }}>Emergency Contact</p>
                   <h4 style={{ fontWeight: '600' }}>{profile?.emergencyContactName || 'N/A'}</h4>
-                  <small style={{ color: '#64748b' }}>{profile?.emergencyContactNumber || 'N/A'}</small>
+                  <small style={{ color: '#64748b', display: 'block' }}>{profile?.emergencyContactNumber || 'N/A'}</small>
+                  <small style={{ color: profile?.emergencyContactVerified && profile?.attendanceNotificationConsent ? '#16a34a' : '#f59e0b', fontWeight: 700 }}>
+                    {profile?.emergencyContactVerified ? 'Verified' : 'Unverified'} • {profile?.attendanceNotificationConsent ? 'Parent Alert Consent Recorded' : 'Alert Consent Pending'}
+                  </small>
                 </IonLabel>
               </IonItem>
             </IonList>
@@ -434,6 +547,21 @@ const ResidentProfilePage: React.FC = () => {
                   onIonChange={(e) => setEditForm({ ...editForm, emergencyContactNumber: e.detail.value! })}
                 />
               </IonItem>
+
+              <div style={{ marginBottom: '16px', padding: '10px 12px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '12.5px', fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={editForm.attendanceNotificationConsent}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, attendanceNotificationConsent: e.target.checked })
+                    }
+                  />
+                  <span>
+                    I confirm guardian/parent consent for receiving SMS/WhatsApp night attendance absence & correction alerts on this emergency contact number.
+                  </span>
+                </label>
+              </div>
 
               <IonItem lines="inset" style={{ '--padding-start': '0', marginBottom: '24px' }}>
                 <IonLabel position="stacked" style={{ fontWeight: '600' }}>

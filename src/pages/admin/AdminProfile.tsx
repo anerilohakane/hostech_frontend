@@ -18,6 +18,7 @@ import {
   IonInput,
   IonToast,
   IonButtons,
+  IonBackButton,
 } from '@ionic/react';
 import {
   personCircleOutline,
@@ -365,11 +366,20 @@ const AdminProfilePage: React.FC = () => {
     <IonPage>
       <IonHeader>
         <IonToolbar>
+          <IonButtons slot="start">
+            <IonBackButton defaultHref="/admin/dashboard" />
+          </IonButtons>
           <IonTitle>Admin Profile</IonTitle>
           <IonButtons slot="end">
             <IonButton onClick={() => setEditModalOpen(true)}>
               <IonIcon icon={createOutline} slot="start" />
               Edit
+            </IonButton>
+            <IonButton
+              onClick={() => setShowLogoutAlert(true)}
+              aria-label="Log out"
+            >
+              <IonIcon icon={logOutOutline} slot="icon-only" />
             </IonButton>
           </IonButtons>
         </IonToolbar>
@@ -823,11 +833,11 @@ const AdminProfilePage: React.FC = () => {
         </IonCard>
 
         {/* Prominent Log Out Button */}
-        <div style={{ margin: '24px 0 32px 0' }}>
+        <div style={{ margin: '24px 0 calc(96px + env(safe-area-inset-bottom, 0px)) 0' }}>
           <IonButton
             expand="block"
             color="danger"
-            style={{ height: '48px', fontSize: '16px', fontWeight: '700' }}
+            style={{ height: '48px', fontSize: '16px', fontWeight: '700', '--border-radius': '14px' }}
             onClick={() => setShowLogoutAlert(true)}
           >
             <IonIcon icon={logOutOutline} slot="start" />

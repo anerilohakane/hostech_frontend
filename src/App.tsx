@@ -16,10 +16,9 @@ import {
   businessOutline,
   peopleOutline,
   cardOutline,
-  documentTextOutline,
   chatbubbleEllipsesOutline,
-  barChartOutline,
   personCircleOutline,
+  moonOutline,
 } from 'ionicons/icons';
 
 /* Core CSS required for Ionic components to work properly */
@@ -44,6 +43,8 @@ import AdminResidents from './pages/admin/AdminResidents';
 import AdminRooms from './pages/admin/AdminRooms';
 import AdminComplaints from './pages/admin/AdminComplaints';
 import AdminReports from './pages/admin/AdminReports';
+import AdminAttendance from './pages/admin/AdminAttendance';
+import AdminNotifications from './pages/admin/AdminNotifications';
 import AdminProfilePage from './pages/admin/AdminProfile';
 import ResidentDetail from './pages/admin/ResidentDetail';
 import RoomDetail from './pages/admin/RoomDetail';
@@ -54,6 +55,7 @@ import ResidentPayments from './pages/resident/ResidentPayments';
 import ResidentDocuments from './pages/resident/ResidentDocuments';
 import ResidentComplaints from './pages/resident/ResidentComplaints';
 import ResidentNotifications from './pages/resident/ResidentNotifications';
+import ResidentAttendance from './pages/resident/ResidentAttendance';
 import ResidentProfilePage from './pages/resident/ResidentProfile';
 
 import VendorDashboard from './pages/vendor/VendorDashboard';
@@ -112,12 +114,14 @@ const AdminTabs: React.FC = () => (
       <Route exact path="/admin/rooms/:id" component={RoomDetail} />
       <Route exact path="/admin/complaints" component={AdminComplaints} />
       <Route exact path="/admin/reports" component={AdminReports} />
+      <Route exact path="/admin/attendance" component={AdminAttendance} />
+      <Route exact path="/admin/notifications" component={AdminNotifications} />
       <Route exact path="/admin/profile" component={AdminProfilePage} />
     </IonRouterOutlet>
     <IonTabBar slot="bottom">
       <IonTabButton tab="dashboard" href="/admin/dashboard">
         <IonIcon icon={homeOutline} />
-        <IonLabel>Dashboard</IonLabel>
+        <IonLabel>Home</IonLabel>
       </IonTabButton>
       <IonTabButton tab="payments" href="/admin/payments">
         <IonIcon icon={cardOutline} />
@@ -131,13 +135,9 @@ const AdminTabs: React.FC = () => (
         <IonIcon icon={businessOutline} />
         <IonLabel>Rooms</IonLabel>
       </IonTabButton>
-      <IonTabButton tab="complaints" href="/admin/complaints">
-        <IonIcon icon={chatbubbleEllipsesOutline} />
-        <IonLabel>Issues</IonLabel>
-      </IonTabButton>
-      <IonTabButton tab="reports" href="/admin/reports">
-        <IonIcon icon={barChartOutline} />
-        <IonLabel>Reports</IonLabel>
+      <IonTabButton tab="profile" href="/admin/profile">
+        <IonIcon icon={personCircleOutline} />
+        <IonLabel>Profile</IonLabel>
       </IonTabButton>
     </IonTabBar>
   </IonTabs>
@@ -153,6 +153,7 @@ const ResidentTabs: React.FC = () => (
       <Route exact path="/resident/documents" component={ResidentDocuments} />
       <Route exact path="/resident/complaints" component={ResidentComplaints} />
       <Route exact path="/resident/notifications" component={ResidentNotifications} />
+      <Route exact path="/resident/attendance" component={ResidentAttendance} />
       <Route exact path="/resident/profile" component={ResidentProfilePage} />
     </IonRouterOutlet>
     <IonTabBar slot="bottom">
@@ -164,9 +165,9 @@ const ResidentTabs: React.FC = () => (
         <IonIcon icon={cardOutline} />
         <IonLabel>Pay Rent</IonLabel>
       </IonTabButton>
-      <IonTabButton tab="history" href="/resident/history">
-        <IonIcon icon={documentTextOutline} />
-        <IonLabel>History</IonLabel>
+      <IonTabButton tab="attendance" href="/resident/attendance">
+        <IonIcon icon={moonOutline} />
+        <IonLabel>Attendance</IonLabel>
       </IonTabButton>
       <IonTabButton tab="complaints" href="/resident/complaints">
         <IonIcon icon={chatbubbleEllipsesOutline} />

@@ -1,0 +1,360 @@
+.admin-attendance {
+  --ht-teal: #326d75;
+  --ht-teal-dark: #25565d;
+  --ht-orange: #e99a35;
+  --ht-bg: #f7f5f0;
+  --ht-ink: #1e293b;
+  --ht-muted: #64748b;
+}
+
+.att-toolbar {
+  --background: #326d75 !important;
+  --color: #ffffff !important;
+}
+
+.att-content {
+  --background: #f7f5f0 !important;
+}
+
+/* Hide scrollbars cleanly while preserving smooth touch/wheel scrolling */
+.att-content::part(scroll) {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.att-content::part(scroll)::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.att-main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 14px 14px calc(108px + env(safe-area-inset-bottom));
+  color: var(--ht-ink);
+}
+
+/* Clean 4-tab pill bar with zero scrollbar and zero text clipping */
+.att-tab-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  background: #ffffff;
+  border-radius: 15px;
+  padding: 5px;
+  border: 1px solid #e5ebe7;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 12px rgba(30, 58, 56, 0.05);
+}
+
+.att-tab-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #5b6b6c;
+  font-family: 'Manrope', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 9px 4px;
+  border-radius: 11px;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.att-tab-btn.is-active {
+  background: linear-gradient(145deg, #397b80 0%, #326d75 100%);
+  color: #ffffff;
+  font-weight: 800;
+  box-shadow: 0 4px 10px rgba(50, 109, 117, 0.22);
+}
+
+/* Balanced summary grid: Total hero strip on mobile + 2x2 metrics, 5 columns on tablet+ */
+.att-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.att-stat-card {
+  background: #ffffff;
+  border: 1px solid #e5ebe7;
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 4px 14px rgba(35, 58, 56, 0.045);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+
+.att-stat-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: #326d75;
+}
+
+.att-stat-card.is-total {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  background: linear-gradient(135deg, #326d75 0%, #25565d 100%);
+  border-color: #25565d;
+  color: #ffffff;
+  padding: 13px 16px;
+}
+
+.att-stat-card.is-total::before {
+  display: none;
+}
+
+.att-stat-card.is-total .att-stat-label {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.att-stat-card.is-total .att-stat-value {
+  color: #f2c982;
+  margin-top: 0;
+  font-size: 26px;
+}
+
+.att-stat-card.is-present::before {
+  background: #16a34a;
+}
+
+.att-stat-card.is-absent::before {
+  background: #dc2626;
+}
+
+.att-stat-card.is-leave::before {
+  background: #e99a35;
+}
+
+.att-stat-card.is-unmarked::before {
+  background: #64748b;
+}
+
+@media (min-width: 720px) {
+  .att-summary-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .att-stat-card.is-total {
+    grid-column: auto;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .att-stat-card.is-total .att-stat-value {
+    margin-top: 4px;
+  }
+}
+
+.att-stat-label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.att-stat-value {
+  display: block;
+  font-size: 23px;
+  font-weight: 800;
+  color: #1e293b;
+  margin-top: 4px;
+  line-height: 1.1;
+}
+
+.att-card {
+  background: #ffffff;
+  border: 1px solid #e5ebe7;
+  border-radius: 18px;
+  padding: 15px;
+  margin-bottom: 14px;
+  box-shadow: 0 5px 16px rgba(45, 58, 57, 0.05);
+}
+
+.att-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.att-field-full {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 760px) {
+  .att-filter-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .att-field-full {
+    grid-column: auto;
+  }
+}
+
+.att-field label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.att-field select,
+.att-field input,
+.att-field textarea {
+  width: 100%;
+  border: 1.5px solid #dbe3df;
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  background: #fbfcfa;
+  box-sizing: border-box;
+}
+
+.att-tenant-card {
+  background: #ffffff;
+  border: 1px solid #e5ebe7;
+  border-radius: 16px;
+  padding: 14px;
+  margin-bottom: 10px;
+  box-shadow: 0 4px 12px rgba(45, 58, 57, 0.04);
+}
+
+.att-tenant-card.is-not-marked {
+  border-left: 4px solid #e99a35;
+}
+
+.att-tenant-card.is-absent {
+  border-left: 4px solid #dc2626;
+}
+
+.att-tenant-card.is-present {
+  border-left: 4px solid #16a34a;
+}
+
+.att-tenant-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.att-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #eaf1ee;
+  color: #326d75;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 15px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.att-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.att-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.att-pill-btn {
+  appearance: none;
+  border: 1.5px solid #dbe3df;
+  background: #ffffff;
+  color: #303b3c;
+  border-radius: 10px;
+  padding: 7px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.att-pill-btn.is-present {
+  border-color: #16a34a;
+  color: #15803d;
+  background: #f0fdf4;
+}
+
+.att-pill-btn.is-absent {
+  border-color: #dc2626;
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+.att-pill-btn.is-leave {
+  border-color: #e99a35;
+  color: #b45309;
+  background: #fffbeb;
+}
+
+.att-pill-btn.is-late {
+  border-color: #326d75;
+  color: #25565d;
+  background: #eef6f6;
+}
+
+.att-pill-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.att-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.att-status-Present {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.att-status-Absent {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.att-status-OnLeave {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.att-status-LateReturn {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.att-status-NotMarked {
+  background: #f1f5f9;
+  color: #475569;
+}
