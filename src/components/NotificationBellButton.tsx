@@ -1,6 +1,7 @@
 import React from 'react';
-import { IonButton, IonIcon } from '@ionic/react';
+import { IonIcon } from '@ionic/react';
 import { notificationsOutline } from 'ionicons/icons';
+import './NotificationBellButton.css';
 
 interface NotificationBellButtonProps {
   count: number;
@@ -8,39 +9,22 @@ interface NotificationBellButtonProps {
 }
 
 /**
- * Toolbar notification bell button with gold unread-count badge.
+ * Toolbar notification bell button with compact corner unread-count badge.
  */
 const NotificationBellButton: React.FC<NotificationBellButtonProps> = ({ count, onClick }) => (
-  <IonButton
-    fill="clear"
+  <button
+    type="button"
+    className="ht-bell-btn"
     onClick={onClick}
-    aria-label="Notifications"
-    style={{ position: 'relative' }}
+    aria-label={count > 0 ? `Notifications (${count} unread)` : 'Notifications'}
   >
-    <IonIcon icon={notificationsOutline} slot="icon-only" />
-    {count > 0 && (
-      <span
-        style={{
-          position: 'absolute',
-          top: '4px',
-          right: '2px',
-          minWidth: '16px',
-          height: '16px',
-          borderRadius: '999px',
-          background: '#f2c982',
-          color: '#1e293b',
-          fontSize: '10px',
-          fontWeight: 800,
-          display: 'grid',
-          placeItems: 'center',
-          padding: '0 4px',
-          lineHeight: 1,
-        }}
-      >
-        {count > 99 ? '99+' : count}
-      </span>
-    )}
-  </IonButton>
+    <span className="ht-bell-icon-wrap">
+      <IonIcon icon={notificationsOutline} className="ht-bell-icon" />
+      {count > 0 && (
+        <span className="ht-bell-badge">{count > 99 ? '99+' : count}</span>
+      )}
+    </span>
+  </button>
 );
 
 export default NotificationBellButton;
