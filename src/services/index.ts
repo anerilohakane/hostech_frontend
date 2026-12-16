@@ -657,5 +657,394 @@ export const attendanceService = {
   },
 };
 
+export const expenseService = {
+  getDashboard: async (params?: {
+    propertyId?: string;
+    month?: string;
+    year?: string;
+    startDate?: string;
+    endDate?: string;
+    categoryId?: string;
+    paymentStatus?: string;
+  }) => {
+    const res = await apiClient.get('/expenses/dashboard', { params });
+    return res.data;
+  },
+  listExpenses: async (params?: {
+    propertyId?: string;
+    month?: string;
+    year?: string;
+    startDate?: string;
+    endDate?: string;
+    categoryId?: string;
+    expenseSection?: string;
+    serviceProviderId?: string;
+    staffProfileId?: string;
+    billingPeriod?: string;
+    paymentStatus?: string;
+    search?: string;
+    includeArchived?: boolean;
+    page?: number;
+    limit?: number;
+  }) => {
+    const res = await apiClient.get('/expenses', { params });
+    return res.data;
+  },
+  getPreviousBills: async (params: {
+    propertyId: string;
+    categoryId?: string;
+    consumerAccountNumber?: string;
+    limit?: number;
+  }) => {
+    const res = await apiClient.get('/expenses', { params: { ...params, previousBills: true } });
+    return res.data.previousBills || [];
+  },
+  getExpenseById: async (id: string) => {
+    const res = await apiClient.get(`/expenses/${id}`);
+    return res.data;
+  },
+  createExpense: async (data: FormData | Record<string, any>) => {
+    const isForm = typeof FormData !== 'undefined' && data instanceof FormData;
+    const res = await apiClient.post(
+      '/expenses',
+      data,
+      isForm ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+    );
+    return res.data;
+  },
+  updateExpense: async (id: string, data: FormData | Record<string, any>) => {
+    const isForm = typeof FormData !== 'undefined' && data instanceof FormData;
+    const res = await apiClient.put(
+      `/expenses/${id}`,
+      data,
+      isForm ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+    );
+    return res.data;
+  },
+  archiveOrDeleteExpense: async (id: string, mode: 'archive' | 'delete' = 'archive') => {
+    const res = await apiClient.delete(`/expenses/${id}`, { params: { mode } });
+    return res.data;
+  },
+  confirmExpense: async (id: string) => {
+    const res = await apiClient.post(`/expenses/${id}/confirm`);
+    return res.data;
+  },
+  recordPayment: async (
+    expenseId: string,
+    data:
+      | FormData
+      | {
+          amount: number;
+          paymentMethod: 'Cash' | 'UPI' | 'Bank Transfer' | 'Card' | 'Other';
+          paymentReference?: string;
+          paymentDate?: string;
+          notes?: string;
+          idempotencyKey?: string;
+        }
+  ) => {
+    const isForm = typeof FormData !== 'undefined' && data instanceof FormData;
+    const res = await apiClient.post(
+      `/expenses/${expenseId}/payments`,
+      data,
+      isForm ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+    );
+    return res.data;
+  },
+  initiateExpenseUpiPayment: async (
+    expenseId: string,
+    data: { payeeUpiId: string; payeeName?: string; amount?: number; notes?: string }
+  ) => {
+    const res = await apiClient.post(`/expenses/${expenseId}/upi-intent`, data);
+    return res.data;
+  },
+  confirmPayment: async (
+    paymentId: string,
+    data:
+      | FormData
+      | {
+          action: 'confirm' | 'fail';
+          paymentReference?: string;
+          notes?: string;
+        }
+  ) => {
+    const isForm = typeof FormData !== 'undefined' && data instanceof FormData;
+    const res = await apiClient.post(
+      `/expenses/payments/${paymentId}/confirm`,
+      data,
+      isForm ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+    );
+    return res.data;
+  },
+  correctPayment: async (
+    paymentId: string,
+    data: {
+      amount?: number;
+      paymentMethod?: string;
+      paymentReference?: string;
+      paymentStatus?: 'PENDING' | 'CONFIRMED' | 'FAILED' | 'REVERSED';
+      reason: string;
+    }
+  ) => {
+    const res = await apiClient.post(`/expenses/payments/${paymentId}/correct`, data);
+    return res.data;
+  },
+  listUnifiedPayments: async (params?: {
+    propertyId?: string;
+    month?: string;
+    year?: string;
+    startDate?: string;
+    endDate?: string;
+    categoryId?: string;
+    paymentMethod?: string;
+    paymentStatus?: string;
+    expenseSection?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    const res = await apiClient.get('/expenses/payments', { params });
+    return res.data;
+  },
+  getPaymentHistory: async (expenseId: string) => {
+    const res = await apiClient.get(`/expenses/${expenseId}/payments`);
+    return res.data;
+  },
+  getAttachmentUrl: (expenseId: string) => {
+    const token = localStorage.getItem('pg_auth_token') || '';
+    return `${API_BASE_URL}/expenses/${expenseId}/attachment?token=${encodeURIComponent(token)}`;
+  },
+  getPrivateFileUrl: (filePath: string) => {
+    const token = localStorage.getItem('pg_auth_token') || '';
+    return `${API_BASE_URL}/expenses/files?path=${encodeURIComponent(filePath)}&token=${encodeURIComponent(token)}`;
+  },
+  listCategories: async (params?: { includeInactive?: boolean; propertyId?: string }) => {
+    const res = await apiClient.get('/expenses/categories', { params });
+    return res.data.categories;
+  },
+  createCategory: async (data: {
+    name: string;
+    description?: string;
+    categoryScope?: 'general' | 'utility_bill' | 'service_provider' | 'salary';
+  }) => {
+    const res = await apiClient.post('/expenses/categories', data);
+    return res.data.category;
+  },
+  updateCategory: async (id: string, data: { name?: string; description?: string; isActive?: boolean }) => {
+    const res = await apiClient.put(`/expenses/categories/${id}`, data);
+    return res.data.category;
+  },
+  deleteCategory: async (id: string) => {
+    const res = await apiClient.delete(`/expenses/categories/${id}`);
+    return res.data;
+  },
+  listRecurring: async (propertyId?: string) => {
+    const res = await apiClient.get('/expenses/recurring', { params: { propertyId } });
+    return res.data.rules;
+  },
+  createRecurring: async (data: any) => {
+    const res = await apiClient.post('/expenses/recurring', data);
+    return res.data.rule;
+  },
+  updateRecurring: async (id: string, data: any) => {
+    const res = await apiClient.put(`/expenses/recurring/${id}`, data);
+    return res.data.rule;
+  },
+  runRecurringSync: async (propertyId?: string, forceMonthEndSummary?: boolean) => {
+    const res = await apiClient.post('/expenses/recurring/generate', {
+      propertyId,
+      forceMonthEndSummary,
+    });
+    return res.data;
+  },
+  getReports: async (params?: {
+    reportType?: string;
+    propertyId?: string;
+    month?: string;
+    year?: string;
+    startDate?: string;
+    endDate?: string;
+    categoryId?: string;
+    paymentStatus?: string;
+    expenseSection?: string;
+  }) => {
+    const res = await apiClient.get('/expenses/reports', { params });
+    return res.data;
+  },
+  downloadReport: async (
+    format: 'excel' | 'csv',
+    params?: {
+      reportType?: string;
+      propertyId?: string;
+      month?: string;
+      year?: string;
+      startDate?: string;
+      endDate?: string;
+      categoryId?: string;
+      paymentStatus?: string;
+      expenseSection?: string;
+    }
+  ) => {
+    const res = await apiClient.get('/expenses/reports', {
+      params: { ...params, format },
+      responseType: 'blob',
+    });
+    const mime =
+      format === 'excel'
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : 'text/csv;charset=utf-8;';
+    const ext = format === 'excel' ? 'xlsx' : 'csv';
+    const blob = new Blob([res.data], { type: mime });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `HostTech_Expenses_${params?.reportType || 'monthly'}_${params?.month || params?.year || 'Report'}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  },
+  // Staff Management & Salary Payroll Tracker
+  getStaffSalaryTracker: async (params?: {
+    propertyId?: string;
+    month?: string;
+    role?: string;
+    status?: 'active' | 'inactive' | 'all';
+    includeInactive?: boolean;
+    search?: string;
+  }) => {
+    const res = await apiClient.get('/expenses/staff', { params });
+    return res.data;
+  },
+  getStaffDetails: async (staffId: string) => {
+    const res = await apiClient.get(`/expenses/staff/${staffId}`);
+    return res.data;
+  },
+  createStaff: async (data: FormData | Record<string, any>) => {
+    const isForm = typeof FormData !== 'undefined' && data instanceof FormData;
+    const res = await apiClient.post(
+      '/expenses/staff',
+      data,
+      isForm ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+    );
+    return res.data.staff;
+  },
+  updateStaff: async (id: string, data: FormData | Record<string, any>) => {
+    const isForm = typeof FormData !== 'undefined' && data instanceof FormData;
+    const res = await apiClient.put(
+      `/expenses/staff/${id}`,
+      data,
+      isForm ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+    );
+    return res.data.staff;
+  },
+  deactivateStaff: async (id: string) => {
+    const res = await apiClient.delete(`/expenses/staff/${id}`);
+    return res.data;
+  },
+  generateMonthlySalaryDues: async (data: {
+    month?: string;
+    propertyId?: string;
+    staffIds?: string[];
+    adjustments?: Record<string, any>;
+  }) => {
+    const res = await apiClient.post('/expenses/staff/generate-dues', data);
+    return res.data;
+  },
+  initiateStaffSalaryUpi: async (
+    staffId: string,
+    data: {
+      month?: string;
+      amount?: number;
+      daysWorked?: number;
+      bonusAmount?: number;
+      advanceDeduction?: number;
+      otherDeductions?: number;
+      adjustmentReason?: string;
+      overridePayableAmount?: number;
+      notes?: string;
+    }
+  ) => {
+    const res = await apiClient.post(`/expenses/staff/${staffId}/upi-intent`, data);
+    return res.data;
+  },
+  payStaffSalary: async (staffId: string, data: FormData | Record<string, any>) => {
+    const isForm = typeof FormData !== 'undefined' && data instanceof FormData;
+    const res = await apiClient.post(
+      `/expenses/staff/${staffId}/pay`,
+      data,
+      isForm ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+    );
+    return res.data;
+  },
+  // Service Providers & Contractors
+  listServiceProviders: async (params?: {
+    propertyId?: string;
+    categoryName?: string;
+    status?: 'active' | 'inactive' | 'all';
+    search?: string;
+    month?: string;
+  }) => {
+    const res = await apiClient.get('/expenses/providers', { params });
+    return res.data;
+  },
+  getServiceProviderDetails: async (providerId: string) => {
+    const res = await apiClient.get(`/expenses/providers/${providerId}`);
+    return res.data;
+  },
+  createServiceProvider: async (data: FormData | Record<string, any>) => {
+    const isForm = typeof FormData !== 'undefined' && data instanceof FormData;
+    const res = await apiClient.post(
+      '/expenses/providers',
+      data,
+      isForm ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+    );
+    return res.data.provider;
+  },
+  updateServiceProvider: async (id: string, data: FormData | Record<string, any>) => {
+    const isForm = typeof FormData !== 'undefined' && data instanceof FormData;
+    const res = await apiClient.put(
+      `/expenses/providers/${id}`,
+      data,
+      isForm ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+    );
+    return res.data.provider;
+  },
+  deactivateServiceProvider: async (id: string) => {
+    const res = await apiClient.delete(`/expenses/providers/${id}`);
+    return res.data;
+  },
+  payServiceProvider: async (providerId: string, data: FormData | Record<string, any>) => {
+    const isForm = typeof FormData !== 'undefined' && data instanceof FormData;
+    const res = await apiClient.post(
+      `/expenses/providers/${providerId}/pay`,
+      data,
+      isForm ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+    );
+    return res.data;
+  },
+  initiateServiceProviderUpi: async (
+    providerId: string,
+    data: {
+      expenseId?: string;
+      totalBillAmount?: number;
+      amount: number;
+      title?: string;
+      billingPeriod?: string;
+      notes?: string;
+    }
+  ) => {
+    const res = await apiClient.post(`/expenses/providers/${providerId}/upi-intent`, data);
+    return res.data;
+  },
+  // Expense Notification Settings & Reminder Logs
+  getExpenseSettings: async (params?: { propertyId?: string; month?: string; includeLogs?: boolean }) => {
+    const res = await apiClient.get('/expenses/settings', { params });
+    return res.data;
+  },
+  updateExpenseSettings: async (data: Record<string, any>) => {
+    const res = await apiClient.put('/expenses/settings', data);
+    return res.data.settings;
+  },
+};
+
 
 

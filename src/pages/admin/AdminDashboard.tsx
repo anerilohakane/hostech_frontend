@@ -76,6 +76,12 @@ const AdminDashboard: React.FC = () => {
   const cards = stats?.summaryCards || {};
   const occupancy = cards.totalBeds ? Math.round(((cards.occupiedBeds || 0) / cards.totalBeds) * 100) : 0;
   const money = (amount: number | undefined) => `₹${(amount ?? 0).toLocaleString('en-IN')}`;
+  const canAccessFinance =
+    user?.role === 'admin' ||
+    (user?.role === 'staff' &&
+      (user.permissions || []).some((p) =>
+        ['all', 'finance', 'expenses', 'expenses:view', 'expenses:manage', 'payments'].includes(p)
+      ));
 
   return (
     <IonPage className="admin-dashboard">
@@ -118,7 +124,7 @@ const AdminDashboard: React.FC = () => {
                   {subscription.isExpired
                     ? `${subscription.planName} Expired`
                     : subscription.daysRemaining === 0
-                    ? `${subscription.planName} Expires Today`
+                    ? `${subscription.planNxxxame} Expires Today`
                     : `${subscription.planName} Expiring in ${subscription.daysRemaining} Day(s)`}
                 </strong>
                 <span>Continue your subscription plan to avoid interruption.</span>
@@ -300,6 +306,79 @@ const AdminDashboard: React.FC = () => {
               </div>
             </div>
           </section>
+
+          {canAccessFinance && (
+            <section className="dashboard-section" style={{ marginTop: '14px' }}>
+              <div className="section-heading" style={{ marginTop: '6px' }}>
+                <div>
+                  <span className="eyebrow">FINANCE</span>
+                  <h2>Expense Tracker</h2>
+                </div>
+                <span className="period-label">{stats?.currentMonth || 'This month'}</span>
+              </div>
+
+              <div className="op-modules-stack">
+                <button
+                  type="button"
+                  className="op-action-btn op-action-btn--wide"
+                  onClick={() => history.push('/admin/expenses')}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+                    <span className="metric-icon amber" style={{ width: '40px', height: '40px', fontSize: '18px' }}>
+                      <IonIcon icon={walletOutline} />
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ display: 'block', fontSize: '14px', color: '#1e293b' }}>
+                        Finance → Expense Tracker
+                      </strong>
+                      <span style={{ fontSize: '11.5px', color: '#64748b', display: 'block', marginTop: '2px' }}>
+                        Staff payroll, service providers, utility bills, UPI & monthly reports
+                      </span>
+                    </div>
+                  </div>
+                  <span className="op-action-arrow">
+                    Open <IonIcon icon={arrowForwardOutline} style={{ fontSize: '12px' }} />
+                  </span>
+                </button>
+
+                <IonCard style={{ margin: 0, borderRadius: '16px', border: '1px solid #e5ebe7', background: '#ffffff', boxShadow: '0 4px 14px rgba(45,58,57,.05)' }}>
+                  <IonCardContent style={{ padding: '12px 14px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                      <span style={{ fontSize: '10px', fontWeight: 800, color: '#326d75', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        Financial Overview
+                      </span>
+                      <span style={{ fontSize: '10px', color: '#64748b' }}>
+                        GST/Tax kept separate: {money(cards.gstTaxRecordsTotal)}
+                      </span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '8px' }}>
+                      <div style={{ background: '#f8faf9', borderRadius: '10px', padding: '8px' }}>
+                        <span style={{ display: 'block', fontSize: '9.5px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Rent Income</span>
+                        <strong style={{ display: 'block', marginTop: '2px', fontSize: '13px', color: '#15803d' }}>
+                          {money(cards.rentCollected)}
+                        </strong>
+                      </div>
+                      <div style={{ background: '#f8faf9', borderRadius: '10px', padding: '8px' }}>
+                        <span style={{ display: 'block', fontSize: '9.5px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase' }}>Expenses</span>
+                        <strong style={{ display: 'block', marginTop: '2px', fontSize: '13px', color: '#c2410c' }}>
+                          {money(cards.totalRecordedExpenses)}
+                        </strong>
+                      </div>
+                      <div style={{ background: '#f0f7f6', borderRadius: '10px', padding: '8px' }}>
+                        <span style={{ display: 'block', fontSize: '9.5px', color: '#326d75', fontWeight: 700, textTransform: 'uppercase' }}>Op. Surplus</span>
+                        <strong style={{ display: 'block', marginTop: '2px', fontSize: '13px', color: (cards.operatingSurplus ?? 0) >= 0 ? '#15803d' : '#c2410c' }}>
+                          {money(cards.operatingSurplus)}
+                        </strong>
+                      </div>
+                    </div>
+                    <p style={{ margin: '7px 0 0', fontSize: '10px', color: '#64748b', lineHeight: 1.35 }}>
+                      Operating Surplus = Rent Income − Recorded Expenses. Not final accounting profit or tax liability.
+                    </p>
+                  </IonCardContent>
+                </IonCard>
+              </div>
+            </section>
+          )}
 
           <section className="dashboard-section">
             <div className="section-heading"><div><span className="eyebrow">YOUR SPACE</span><h2>Spaces & amenities</h2></div><span className="swipe-hint">Swipe to explore</span></div>

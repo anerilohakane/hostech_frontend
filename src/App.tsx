@@ -44,6 +44,7 @@ import AdminRooms from './pages/admin/AdminRooms';
 import AdminComplaints from './pages/admin/AdminComplaints';
 import AdminReports from './pages/admin/AdminReports';
 import AdminAttendance from './pages/admin/AdminAttendance';
+import AdminExpenses from './pages/admin/AdminExpenses';
 import AdminNotifications from './pages/admin/AdminNotifications';
 import AdminProfilePage from './pages/admin/AdminProfile';
 import ResidentDetail from './pages/admin/ResidentDetail';
@@ -115,6 +116,7 @@ const AdminTabs: React.FC = () => (
       <Route exact path="/admin/complaints" component={AdminComplaints} />
       <Route exact path="/admin/reports" component={AdminReports} />
       <Route exact path="/admin/attendance" component={AdminAttendance} />
+      <Route exact path="/admin/expenses" component={AdminExpenses} />
       <Route exact path="/admin/notifications" component={AdminNotifications} />
       <Route exact path="/admin/profile" component={AdminProfilePage} />
     </IonRouterOutlet>
